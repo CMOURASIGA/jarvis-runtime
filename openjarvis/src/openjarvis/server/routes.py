@@ -177,9 +177,9 @@ async def kaizen_cloudflare_chat(request: Request):
         raise HTTPException(status_code=403, detail={"code": "KAIZEN_CLOUDFLARE", "message": "Origem não autorizada."})
     try:
         body = await request.json()
-        if not isinstance(body, dict) or set(body) != {"prompt", "public_consent"}:
+        if not isinstance(body, dict) or not {"prompt", "public_consent"} <= set(body) or set(body) - {"prompt", "public_consent", "history", "research", "search_consent"}:
             raise CloudflareError(400, "Somente a pergunta pública e o consentimento são permitidos.")
-        return await asyncio.to_thread(ask, body["prompt"], consent=body["public_consent"])
+        return await asyncio.to_thread(ask, body["prompt"], consent=body["public_consent"], history=body.get("history"), research=body.get("research", False), search_consent=body.get("search_consent", False))
     except CloudflareError as exc:
         raise HTTPException(status_code=exc.status, detail={"code": "KAIZEN_CLOUDFLARE", "message": str(exc)}) from None
     except ValueError:

@@ -3,7 +3,8 @@ import pytest
 from openjarvis.core import kaizen_cloudflare as cf
 
 @pytest.fixture
-def configured(monkeypatch):
+def configured(monkeypatch, tmp_path):
+    monkeypatch.setattr(cf.budget, 'get_data_dir', lambda: tmp_path)
     monkeypatch.setenv("KAIZEN_LOCAL_PROFILE", "1")
     monkeypatch.setenv("KAIZEN_CF_FREE_CONFIRMED", "1")
     monkeypatch.setenv("KAIZEN_CF_ACCOUNT_ID", "a"*32)
@@ -52,3 +53,36 @@ def test_empty_answer_and_session_cap(configured, monkeypatch):
     monkeypatch.setattr(cf, "_attempts", cf.MAX_ATTEMPTS)
     with pytest.raises(cf.CloudflareError, match="Limite preventivo"):
         cf.ask("public", consent=True)
+
+def test_research_consent_sources_and_persistence(configured):
+    import json
+    def search_handler(req):
+        assert req.url.host == "api.you.com"
+        assert "site:gov.br" in req.url.params["query"]
+        assert "private history" not in str(req.url)
+        assert "authorization" not in req.headers
+        return httpx.Response(200, json={"results":{"web":[{"url":"https://www.gov.br/receitafederal/pt-br","title":"Receita","snippets":["Texto oficial de teste"]},{"url":"https://other.example","title":"Other","snippets":["ignore"]}]}})
+    def model_handler(req):
+        body = json.loads(req.content)
+        assert body["messages"][1]["content"] == "private history"
+        assert "Texto oficial de teste" in body["messages"][-1]["content"]
+        assert "other.example" not in body["messages"][-1]["content"]
+        return httpx.Response(200,json={"success":True,"result":{"choices":[{"message":{"content":"Resposta [1]"},"finish_reason":"stop"}],"usage":{"neurons":3}}})
+    with pytest.raises(cf.CloudflareError, match="Autorize"):
+        cf.ask("reforma tributária",consent=True,research=True)
+    result = cf.ask("reforma tributária",consent=True,research=True,search_consent=True,history=[{"role":"user","content":"private history"}],transport=httpx.MockTransport(model_handler),search_transport=httpx.MockTransport(search_handler))
+    assert len(result["sources"]) == 1
+    assert cf.budget.read("a"*32)["daily_neurons_reported"] == 3
+    assert cf.budget.read("a"*32)["daily_attempts"] == 1
+
+def test_no_source_no_model(configured):
+    def no_model(req):
+        pytest.fail("must not invoke model")
+    with pytest.raises(cf.CloudflareError, match="Nenhuma fonte"):
+        cf.ask("reforma tributária",consent=True,research=True,search_consent=True,transport=httpx.MockTransport(no_model),search_transport=httpx.MockTransport(lambda req:httpx.Response(200,json={"results":{}})))
+
+def test_persistent_daily_cap(configured, monkeypatch):
+    monkeypatch.setattr(cf.budget,"MAX_ATTEMPTS",1)
+    assert cf.budget.reserve("a"*32)
+    assert cf.budget.reserve("a"*32) is None
+    assert cf.budget.read("a"*32)["daily_attempts"] == 1
