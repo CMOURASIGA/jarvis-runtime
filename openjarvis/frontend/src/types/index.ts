@@ -69,6 +69,8 @@ export interface TimeRange {
 }
 
 export interface ResearchSource {
+  access?: 'indexed' | 'official_html';
+  date_origin?: 'index' | 'publication' | '';
   ref: number;
   title?: string;
   sender?: string;

@@ -189,7 +189,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
         </div>
       )}
 
-      {message.telemetry?.engine === 'cloudflare' && message.researchSources?.length ? <div className="mt-3 text-xs border-t pt-3"><strong>Fontes retornadas pela pesquisa (trechos indexados)</strong>{message.telemetry.searched_at && <p>Consulta: {new Date(message.telemetry.searched_at).toLocaleString('pt-BR')}</p>}<ol className="list-decimal pl-5">{message.researchSources.map(s => <li key={s.ref}><a href={s.url?.startsWith('https://') ? s.url : undefined} target="_blank" rel="noopener noreferrer" className="underline">{s.title || s.url}</a>{s.date && ' · '+s.date}</li>)}</ol></div> : null}
+      {message.telemetry?.engine === 'cloudflare' && message.researchSources?.length ? <div className="mt-3 text-xs border-t pt-3"><strong>Fontes consultadas · acesso e data</strong>{message.telemetry.searched_at && <p>Consulta: {new Date(message.telemetry.searched_at).toLocaleString('pt-BR')}</p>}<ol className="list-decimal pl-5">{message.researchSources.map(s => <li key={s.ref}><a href={s.url?.startsWith('https://') ? s.url : undefined} target="_blank" rel="noopener noreferrer" className="underline">{s.title || s.url}</a>{' · '+(s.access==='official_html'?'Trechos da página oficial':'Trechos indexados')}{s.date && ' · '+(s.date_origin==='publication'?'Publicação: ':'Data do índice: ')+s.date}</li>)}</ol></div> : null}
       {/* Footer: copy + read aloud + x-ray */}
       <div className="flex items-center gap-2 mt-1.5">
         <CopyMessageButton content={cleanContent} />

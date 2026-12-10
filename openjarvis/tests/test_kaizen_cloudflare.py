@@ -99,3 +99,29 @@ def test_legal_search_uses_primary_domain(configured):
         return httpx.Response(200,json={"results":{"web":[{"url":"https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm","title":"Lei","snippets":["Texto de teste"]}]}})
     sources, _, _ = search("Quais leis complementares regulamentam a reforma tributária?",transport=httpx.MockTransport(handler))
     assert len(sources) == 1
+
+def test_recent_sources_and_direct_read():
+    from openjarvis.core.kaizen_public_search import search
+    def index(req):
+        return httpx.Response(200,json={"results":{"web":[
+            {"url":"https://www.gov.br/receitafederal/pt-br","title":"Portal genérico","date":"2026-12-10","snippets":["Portal"]},
+            {"url":"https://www.gov.br/receitafederal/pt-br/noticias/antiga","title":"Antiga","date":"2025-01-01","snippets":["Antiga"]},
+            {"url":"https://www.gov.br/receitafederal/pt-br/noticias/nova","title":"Nova","date":"2026-12-08","snippets":["Nova"]}
+        ]}})
+    def page(req):
+        assert req.url.host=="www.gov.br" and "authorization" not in req.headers
+        if req.url.path.endswith("/nova"):
+            return httpx.Response(200,headers={"content-type":"text/html; charset=utf-8"},text='<meta property="article:published_time" content="2026-12-09T10:00:00Z"><article><p>'+("Texto oficial sobre a reforma tributária e a Receita Federal. "*8)+'</p><script>não incluir</script></article>')
+        return httpx.Response(302,headers={"location":"http://127.0.0.1"})
+    sources,evidence,_=search("notícias recentes da reforma tributária",transport=httpx.MockTransport(index),page_transport=httpx.MockTransport(page))
+    assert sources[0]["title"]=="Nova" and sources[0]["access"]=="official_html"
+    assert sources[0]["date"]=="2026-12-09" and sources[0]["date_origin"]=="publication"
+    assert "não incluir" not in evidence
+    assert sources[-1]["title"]=="Portal genérico"
+
+def test_citation_gate(configured):
+    index=httpx.MockTransport(lambda req:httpx.Response(200,json={"results":{"web":[{"url":"https://www.gov.br/noticia","title":"Fonte","snippets":["Texto"]}]}}))
+    model=httpx.MockTransport(lambda req:httpx.Response(200,json={"success":True,"result":{"choices":[{"message":{"content":"Afirmação [99]"}}],"usage":{"neurons":2}}}}))
+    with pytest.raises(cf.CloudflareError,match="referências numeradas"):
+        cf.ask("reforma tributária",consent=True,research=True,search_consent=True,transport=model,search_transport=index)
+    assert cf.budget.read("a"*32)["daily_neurons_reported"]==2
