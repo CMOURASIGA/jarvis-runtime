@@ -45,12 +45,14 @@ export interface ToolCallInfo {
 }
 
 export interface TokenUsage {
+  neurons?: number;
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
 }
 
 export interface MessageTelemetry {
+  searched_at?: string;
   engine?: string;
   model_id?: string;
   tokens_per_sec?: number;
@@ -116,6 +118,7 @@ export interface LiveEnergyMetrics {
 }
 
 export interface ChatMessage {
+  publicCloudApproved?: boolean;
   id: string;
   role: 'user' | 'assistant';
   content: string;

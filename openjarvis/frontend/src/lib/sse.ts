@@ -10,6 +10,8 @@ export interface ChatRequest {
   temperature?: number;
   max_tokens?: number;
   public_consent?: boolean;
+  public_history?: Array<{role:string;content:string}>;
+  public_research?: boolean;
 }
 
 export async function chatFailure(response: Response): Promise<string> {
@@ -37,11 +39,11 @@ export async function* streamChat(
     const prompt = [...request.messages].reverse().find(m => m.role === 'user')?.content;
     const res = await apiFetch('/v1/kaizen/cloudflare/chat', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({prompt, public_consent:true}), signal,
+      body: JSON.stringify({prompt, public_consent:true, ...(request.public_history?.length ? {history:request.public_history} : {}), ...(request.public_research ? {research:true,search_consent:true} : {})}), signal,
     });
     if (!res.ok) throw new Error(await chatFailure(res));
     const data = await res.json();
-    yield {data: JSON.stringify({choices:[{delta:{content:data.content},finish_reason:'stop'}], usage:data.usage, telemetry:{engine:'cloudflare'}})};
+    yield {data: JSON.stringify({choices:[{delta:{content:data.content + (data.finish_reason === 'length' ? '\n\n**Resposta interrompida pelo limite de geração.**' : '')},finish_reason:'stop'}], usage:data.usage, sources:data.sources, searched_at:data.searched_at, telemetry:{engine:'cloudflare'}})};
     return;
   }
   const base = getBase();

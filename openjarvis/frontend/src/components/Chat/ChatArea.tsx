@@ -160,7 +160,7 @@ export function ChatArea() {
   const remote = isCloudflareModel(selectedModel);
   const blocked = !remote && capacity?.profile_enabled && selectedModel && (required == null || capacity.available_gib < required);
   const capacityNotice = blocked ? (required == null ? 'Modelo ainda não homologado para o perfil local.' : 'RAM disponível: ' + capacity!.available_gib.toFixed(2) + ' GiB. Mínimo provisório: ' + required + ' GiB. Libere memória ou escolha outro modelo compatível.') : null;
-  const idleStatus = !selectedModel ? 'Selecione um modelo' : remote ? 'Cloudflare · perguntas públicas' : capacityState === 'checking' ? 'Verificando capacidade' : capacityState === 'unavailable' ? 'Capacidade não confirmada' : blocked ? 'Modelo indisponível' : 'Capacidade preliminar disponível';
+  const idleStatus = !selectedModel ? 'Selecione um modelo' : remote ? 'Gemma 4 · Cloudflare' : capacityState === 'checking' ? 'Verificando capacidade' : capacityState === 'unavailable' ? 'Capacidade não confirmada' : blocked ? 'Modelo indisponível' : 'Capacidade preliminar disponível';
   const status = ttsState === 'speaking' ? 'Falando' : ttsState === 'loading' || isCurrentChatStreaming ? 'Processando' : idleStatus;
   const orbState = ttsState === 'speaking' ? 'speaking' : isCurrentChatStreaming || ttsState === 'loading' ? 'thinking' : 'idle';
 

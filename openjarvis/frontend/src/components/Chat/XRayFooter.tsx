@@ -22,16 +22,17 @@ export function XRayFooter({ usage, telemetry, isResearch = false }: Props) {
   if (isResearch) {
     parts.push('Deep Research');
   } else {
-    if (telemetry?.engine) parts.push(telemetry.engine);
-    if (telemetry?.model_id) parts.push(telemetry.model_id);
+    if (telemetry?.engine) parts.push(telemetry.engine === 'cloudflare' ? 'Cloudflare' : telemetry.engine);
+    if (telemetry?.model_id) parts.push(telemetry.engine === 'cloudflare' ? 'Gemma 4 26B' : telemetry.model_id);
   }
   if (telemetry?.complexity_tier) parts.push(telemetry.complexity_tier);
   if (telemetry?.total_ms) parts.push(formatMs(telemetry.total_ms));
   if (usage && (usage.prompt_tokens || usage.completion_tokens)) {
-    parts.push(`${usage.prompt_tokens} input tokens`);
-    parts.push(`${usage.completion_tokens} output tokens`);
+    parts.push(`${usage.prompt_tokens} tokens de entrada`);
+    parts.push(`${usage.completion_tokens} tokens de saída`);
   }
 
+  if (usage?.neurons != null) parts.push(usage.neurons.toFixed(2) + ' Neurons');
   if (parts.length === 0 && !usage?.total_tokens) return null;
 
   // Fallback: just show total tokens if no telemetry
@@ -60,6 +61,7 @@ export function XRayFooter({ usage, telemetry, isResearch = false }: Props) {
     }
     rows.push({ label: 'Tokens', value: tokenParts.join(' \u00B7 ') });
   }
+  if (usage?.neurons != null) rows.push({label:'Consumo Cloudflare',value:usage.neurons.toFixed(4)+' Neurons'});
   if (telemetry?.complexity_tier) {
     rows.push({
       label: 'Complexity',

@@ -83,6 +83,8 @@ function useResearchCorpusSync(enabled: boolean): {
 
 export function InputArea() {
   const [input, setInput] = useState('');
+  const [includePublicContext, setIncludePublicContext] = useState(false);
+  const [publicResearch, setPublicResearch] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -183,10 +185,26 @@ export function InputArea() {
       return;
     }
 
-    if (isCloudflareModel(selectedModel)) {
+    const remoteRequest = isCloudflareModel(selectedModel);
+    let publicHistory: Array<{role:string;content:string}> = [];
+    const researchRequested = remoteRequest && (publicResearch || /\b(pesquis\w*|not[ií]cias|atualizad\w*|mais recent\w*|em tempo real)\b/i.test(content));
+    if (remoteRequest) {
       if (deepResearch) { toast.error('Pesquisa e agentes indisponíveis no piloto remoto.'); return; }
       if (content.length > 4000) { toast.error('Limite de 4.000 caracteres para pergunta pública.'); return; }
-      if (!window.confirm('Enviar somente esta pergunta à Cloudflare? Confirme que não contém dados pessoais, empresariais confidenciais ou segredos. Histórico, memória e documentos não serão enviados.')) return;
+      if (includePublicContext) {
+        const prev = useAppStore.getState().messages;
+        const pairs: Array<{role:string;content:string}> = [];
+        for (let i=0; i+1<prev.length; i++) {
+          const u=prev[i], a=prev[i+1];
+          if (u.role==='user' && u.publicCloudApproved && a.role==='assistant' && a.telemetry?.engine==='cloudflare' && a.usage?.total_tokens && u.content.length<=2000 && a.content.length<=2000) {
+            pairs.push({role:'user',content:u.content},{role:'assistant',content:a.content});
+          }
+        }
+        publicHistory = pairs.slice(-4);
+        if (publicHistory.reduce((n,m)=>n+m.content.length,0)>6000) publicHistory=publicHistory.slice(-2);
+      }
+      const preview = publicHistory.map(m => m.role + ': ' + m.content).join('\n\n');
+      if (!window.confirm('Confirme que a pergunta abaixo e o contexto exibido são públicos, sem dados pessoais ou sigilosos. Envio para Cloudflare' + (researchRequested ? ' e pesquisa da pergunta no You.com (sem histórico).' : '.') + '\n\nPergunta: ' + content + (preview ? '\n\nContexto a enviar:\n'+preview : '\n\nSem histórico.'))) return;
     }
     setInput('');
 
@@ -200,6 +218,7 @@ export function InputArea() {
       role: 'user',
       content,
       timestamp: Date.now(),
+      publicCloudApproved: remoteRequest || undefined,
     };
     addMessage(convId, userMsg);
 
@@ -234,6 +253,7 @@ export function InputArea() {
     let complexity: { score: number; tier: string; suggested_max_tokens: number } | undefined;
     let audioMeta: { url: string } | undefined;
     let routedEngine: string | undefined;
+    let searchedAt: string | undefined;
     const toolCalls: ToolCallInfo[] = [];
     const researchTraces: ResearchSearchTrace[] = [];
     const researchSourcesByRef = new Map<number, ResearchSource>();
@@ -386,7 +406,7 @@ export function InputArea() {
         }
       } else {
       for await (const sseEvent of streamChat(
-        { model: selectedModel, messages: apiMessages, stream: true, temperature, max_tokens: maxTokens, public_consent: isCloudflareModel(selectedModel) ? true : undefined },
+        { model: selectedModel, messages: apiMessages, stream: true, temperature, max_tokens: maxTokens, public_consent: remoteRequest ? true : undefined, public_history: remoteRequest ? publicHistory : undefined, public_research: researchRequested },
         controller.signal,
       )) {
         const eventName = sseEvent.event;
@@ -441,6 +461,8 @@ export function InputArea() {
             const data = JSON.parse(sseEvent.data);
             const delta = data.choices?.[0]?.delta;
             if (data.usage) usage = data.usage;
+            if (remoteRequest && Array.isArray(data.sources)) for (const src of data.sources) if (typeof src.ref === 'number') researchSourcesByRef.set(src.ref,src);
+            if (remoteRequest && typeof data.searched_at === 'string') searchedAt = data.searched_at;
             if (data.complexity) complexity = data.complexity;
             audioMeta = audioFromCompletionChunk(data) ?? audioMeta;
             routedEngine = engineFromCompletionChunk(data) ?? routedEngine;
@@ -467,7 +489,7 @@ export function InputArea() {
     } catch (err: any) {
       if (err.name === 'AbortError') {
         // User cancelled or model switch — keep whatever was accumulated
-        if (!accumulatedContent) accumulatedContent = '(Generation stopped)';
+        if (!accumulatedContent) accumulatedContent = remoteRequest ? 'Exibição interrompida. A Cloudflare pode concluir e contabilizar a solicitação já enviada.' : 'Geração interrompida.';
       } else {
         const errMsg = err?.message || String(err);
         accumulatedContent =
@@ -496,6 +518,7 @@ export function InputArea() {
       const telemetry: MessageTelemetry = {
         engine: engineLabel,
         model_id: selectedModel,
+        searched_at: searchedAt,
         total_ms: totalMs,
         ttft_ms: ttftMs,
         tokens_per_sec: usage?.completion_tokens
@@ -552,6 +575,8 @@ export function InputArea() {
     deepResearch,
     temperature,
     maxTokens,
+    includePublicContext,
+    publicResearch,
   ]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -564,8 +589,8 @@ export function InputArea() {
   return (
     <div data-kaizen-speech={speechState} className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
-        {remote && <p className="text-xs" role="status">Cloudflare · somente perguntas públicas. Sem histórico, memória, ferramentas ou pesquisa web neste piloto.</p>}
-        <div className="flex items-center gap-2">
+        {remote && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>Cloudflare · somente conteúdo público</span><label><input type="checkbox" checked={includePublicContext} onChange={e=>setIncludePublicContext(e.target.checked)} disabled={streamState.isStreaming}/> Incluir contexto público anterior</label><label><input type="checkbox" checked={publicResearch} onChange={e=>setPublicResearch(e.target.checked)} disabled={streamState.isStreaming}/> Pesquisar na web (You.com)</label></div>}
+        {!remote && <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setDeepResearch(!deepResearch)}
@@ -582,7 +607,7 @@ export function InputArea() {
             <Search size={12} />
             Pesquisa aprofundada
           </button>
-        </div>
+        </div>}
         {deepResearch && corpusSync.syncing && corpusSync.itemsSynced > 0 && (
           <div
             className="text-[11px] leading-snug"

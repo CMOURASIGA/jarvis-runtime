@@ -32,16 +32,19 @@ export function SystemPanel() {
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const liveEnergy = useAppStore((s) => s.liveEnergy);
   const [capacity, setCapacity] = useState<{available_gib:number; total_gib:number; profile_enabled:boolean; requirements:Record<string,number>} | null>(null);
+  const [cloud, setCloud] = useState<{configured:boolean;daily_attempts?:number;daily_attempt_limit?:number;daily_neurons_reported?:number;daily_estimated_remaining?:number;daily_neurons_reserved?:number;daily_internal_limit?:number;day_utc?:string}|null>(null);
   const [energy, setEnergy] = useState<EnergyData | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryStats | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
-      const [energyRes, telRes, capRes] = await Promise.allSettled([
+      const [energyRes, telRes, capRes, cloudRes] = await Promise.allSettled([
         apiFetch('/v1/telemetry/energy').then((r) => (r.ok ? r.json() : null)),
         apiFetch('/v1/telemetry/stats').then((r) => (r.ok ? r.json() : null)),
         apiFetch('/v1/kaizen/capacity').then(r => r.ok ? r.json() : null),
+        apiFetch('/v1/kaizen/cloudflare/status').then(r => r.ok ? r.json() : null),
       ]);
+      setCloud(cloudRes.status==='fulfilled'?cloudRes.value:null);
       setCapacity(capRes.status === 'fulfilled' ? capRes.value : null);
       if (energyRes.status === 'fulfilled' && energyRes.value) {
         setEnergy(energyRes.value as EnergyData);
@@ -106,6 +109,7 @@ export function SystemPanel() {
           </div>
         </section>
 
+        {cloud?.configured && <section className="text-xs flex flex-col gap-2"><h4 className="font-medium uppercase">Cloudflare · consumo diário</h4><p>Consumo registrado pelo Kaizen: {cloud.daily_neurons_reported?.toFixed(2) ?? 'indisponível'} Neurons</p><p>Reserva conservadora: {cloud.daily_neurons_reserved?.toFixed(2) ?? 'indisponível'}</p><p>Saldo interno estimado: {cloud.daily_estimated_remaining?.toFixed(2) ?? 'indisponível'} / {cloud.daily_internal_limit ?? '—'}</p><p>Solicitações: {cloud.daily_attempts ?? '—'} / {cloud.daily_attempt_limit ?? '—'}</p><p>Dia UTC: {cloud.day_utc}. Não inclui outros aplicativos. Confira a franquia real no painel Cloudflare; renovação às 00h UTC.</p></section>}
         {/* Device */}
         <section>
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-tertiary)' }}>
