@@ -207,6 +207,7 @@ async def kaizen_vault_action(action: str, request: Request):
 @router.post("/v1/kaizen/knowledge/{scope}/{action}")
 async def kaizen_knowledge(scope: str, action: str, request: Request):
     from openjarvis.core import kaizen_memory
+    from openjarvis.core.kaizen_cloudflare import CloudflareError
     _kaizen_vault_guard(request)
     if not kaizen_memory.available():
         raise HTTPException(status_code=403,detail="Memória restrita ao perfil Windows local.")
@@ -225,6 +226,8 @@ async def kaizen_knowledge(scope: str, action: str, request: Request):
             raise ValueError("Solicitação inválida.")
         result=await asyncio.to_thread(kaizen_memory.execute,scope,action,body)
         return JSONResponse(result,headers=headers)
+    except CloudflareError as exc:
+        return JSONResponse({"detail":str(exc)},status_code=exc.status,headers=headers)
     except LookupError:
         return JSONResponse({"detail":"Registro não encontrado."},status_code=404,headers=headers)
     except RuntimeError:

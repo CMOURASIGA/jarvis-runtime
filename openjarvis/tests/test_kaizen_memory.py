@@ -60,3 +60,28 @@ def test_route_blocks_cross_origin(isolated):
     assert client.post(url,json={},headers={**headers,"sec-fetch-site":"cross-site"}).status_code==403
     assert client.post(url,json={},headers={}).status_code==403
     assert client.post("/v1/kaizen/knowledge/personal/create",json=fields(),headers=headers).status_code==200
+
+def test_public_memory_preview_and_answer(isolated,monkeypatch):
+    from openjarvis.core import kaizen_cloudflare as cf
+    private=m.execute("professional","create",fields(content="Projeto Alfa SEGREDO-FICTICIO"))["record"]
+    public=m.execute("professional","create",fields(content="Projeto Alfa MARCADOR-PUBLICO",classification="public"))["record"]
+    m.execute("personal","create",fields(content="Projeto Alfa OUTRO-CONTEXTO",classification="public"))
+    snap=m.execute("professional","public-preview",{"query":"Projeto Alfa"})
+    assert [h["id"] for h in snap["hits"]]==[public["id"]]
+    assert "SEGREDO-FICTICIO" not in snap["context"] and "OUTRO-CONTEXTO" not in snap["context"]
+    calls=[]
+    def ask(prompt,**kwargs):
+        calls.append((prompt,kwargs))
+        assert kwargs=={"consent":True,"history":[{"role":"user","content":snap["context"]}]}
+        return {"content":"MARCADOR-PUBLICO [M1]","finish_reason":"stop","usage":{"neurons":1}}
+    monkeypatch.setattr(cf,"ask",ask)
+    with pytest.raises(cf.CloudflareError):
+        m.execute("professional","public-answer",{"query":"Projeto Alfa","digest":snap["digest"],"consent":False})
+    assert not calls
+    result=m.execute("professional","public-answer",{"query":"Projeto Alfa","digest":snap["digest"],"consent":True})
+    assert result["content"]=="MARCADOR-PUBLICO [M1]" and len(calls)==1
+    m.execute("professional","update",dict(fields(content="Projeto Alfa agora privado"),id=public["id"],revision=1))
+    with pytest.raises(RuntimeError):
+        m.execute("professional","public-answer",{"query":"Projeto Alfa","digest":snap["digest"],"consent":True})
+    assert len(calls)==1
+    assert m.execute("professional","search",{"query":"SEGREDO"})["hits"][0]["id"]==private["id"]

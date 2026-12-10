@@ -209,14 +209,14 @@ export function ChatArea() {
         >
           <Database size={16} style={{ color: 'var(--color-accent)', flexShrink: 0 }} />
           <span style={{ color: 'var(--color-text-secondary)', flex: 1 }}>
-            Conecte fontes de dados autorizadas para personalizar as respostas.
+            Cadastre conhecimento local ou consulte a memória pelo chat. Integrações externas ainda não homologadas.
           </span>
           <button
             onClick={() => navigate('/data-sources')}
             className="px-3 py-1 rounded text-xs font-medium cursor-pointer"
             style={{ background: 'var(--color-accent)', color: 'var(--color-on-accent)', border: 'none' }}
           >
-            Conectar
+            Abrir memória
           </button>
           <button
             onClick={() => setBannerDismissed(true)}

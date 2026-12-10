@@ -12,6 +12,8 @@ import {
   engineFromCompletionChunk,
   resolveChatEngine,
 } from '../../lib/chat-telemetry';
+import { MemoryChatPanel } from './MemoryChatPanel';
+import { memoryCommand,type MemoryDraft } from '../../lib/kaizen-memory-chat';
 import { MicButton } from './MicButton';
 import { useSpeech } from '../../hooks/useSpeech';
 import type {
@@ -83,6 +85,7 @@ function useResearchCorpusSync(enabled: boolean): {
 
 export function InputArea() {
   const [input, setInput] = useState('');
+  const [memoryDraft,setMemoryDraft]=useState<MemoryDraft|null>(null);
   const [includePublicContext, setIncludePublicContext] = useState(false);
   const [publicResearch, setPublicResearch] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -90,6 +93,7 @@ export function InputArea() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeId = useAppStore((s) => s.activeId);
+  useEffect(()=>setMemoryDraft(null),[activeId]);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const streamState = useAppStore((s) => s.streamState);
   const messages = useAppStore((s) => s.messages);
@@ -133,7 +137,7 @@ export function InputArea() {
     prevModelRef.current = selectedModel;
   }, [selectedModel, streamState.isStreaming, resetStream]);
 
-  const micDisabled = !speechEnabled || !speechAvailable || streamState.isStreaming;
+  const micDisabled = !!memoryDraft || !speechEnabled || !speechAvailable || streamState.isStreaming;
   const micReason: 'not-enabled' | 'no-backend' | 'streaming' | undefined =
     !speechEnabled ? 'not-enabled'
     : !speechAvailable ? 'no-backend'
@@ -179,7 +183,9 @@ export function InputArea() {
 
   const sendMessage = useCallback(async () => {
     const content = input.trim();
-    if (!content || streamState.isStreaming) return;
+    if (!content || streamState.isStreaming || memoryDraft) return;
+    const command=memoryCommand(content);
+    if(command){setMemoryDraft(command);setInput('');return;}
     if (isSystemPanelCommand(content)) {
       useAppStore.getState().setSystemPanelOpen(true);
       setInput('');
@@ -581,6 +587,7 @@ export function InputArea() {
     maxTokens,
     includePublicContext,
     publicResearch,
+    memoryDraft,
   ]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -593,6 +600,8 @@ export function InputArea() {
   return (
     <div data-kaizen-speech={speechState} className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
+        {!memoryDraft&&<button type="button" className="kaizen-control self-start" disabled={streamState.isStreaming} onClick={()=>setMemoryDraft({scope:'personal',mode:'lookup',text:''})}>Consultar ou salvar na memória</button>}
+        {memoryDraft&&<MemoryChatPanel draft={memoryDraft} onClose={()=>setMemoryDraft(null)}/>}
         {remote && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>Cloudflare · somente conteúdo público</span><label><input type="checkbox" checked={includePublicContext} onChange={e=>setIncludePublicContext(e.target.checked)} disabled={streamState.isStreaming}/> Incluir contexto público anterior</label><label><input type="checkbox" checked={publicResearch} onChange={e=>setPublicResearch(e.target.checked)} disabled={streamState.isStreaming}/> Pesquisar na web (You.com)</label></div>}
         {!remote && <div className="flex items-center gap-2">
           <button
@@ -642,7 +651,7 @@ export function InputArea() {
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}
-          disabled={streamState.isStreaming || modelLoading}
+          disabled={streamState.isStreaming || modelLoading || !!memoryDraft}
         />
         {isCurrentChatStreaming ? (
           <button
@@ -663,7 +672,7 @@ export function InputArea() {
             />
             <button
               onClick={sendMessage}
-              disabled={streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input))}
+              disabled={!!memoryDraft || streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input) && !memoryCommand(input))}
               title={selectedModel ? 'Enviar mensagem' : 'Selecione um modelo'}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{
