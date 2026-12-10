@@ -171,3 +171,24 @@ def test_official_canonical_redirect_only():
         return httpx.Response(302,headers={"location":"http://127.0.0.1/private"})
     assert not get_official_html("https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",transport=httpx.MockTransport(blocked))
     assert len(calls)==1
+
+def test_publication_date_after_navigation_and_split_markup():
+    from openjarvis.core.kaizen_public_search import read_official
+    html="<html>"+("<p>Conteúdo de navegação longo sem relação com o artigo.</p>"*100)+"<header><span>Publicado</span> <span>em</span> <span>08/12/2026</span> 16h25 Atualizado em 10/12/2026</header><article><p>"+("Texto oficial sobre a reforma tributária. "*10)+"</p></article></html>"
+    text,published=read_official("https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/ipi","reforma tributária",transport=httpx.MockTransport(lambda req:httpx.Response(200,headers={"content-type":"text/html; charset=utf-8"},text=html)))
+    assert text and published=="2026-12-08"
+
+def test_camara_fallback_for_each_law():
+    from openjarvis.core.kaizen_public_search import primary_candidates
+    calls=[]
+    def page(req):
+        calls.append(req.url.host)
+        if req.url.host=="www.planalto.gov.br":
+            return httpx.Response(403)
+        assert req.url.host=="www2.camara.leg.br"
+        n="214" if "214" in req.url.path else "227"
+        body="<h1>LEI COMPLEMENTAR Nº "+n+", DE 16 DE JANEIRO DE 2025</h1><p>EMENTA: "+("Descrição oficial dos objetivos e das regras do Imposto sobre Bens e Serviços. "*5)+"</p>"
+        return httpx.Response(200,headers={"content-type":"text/html; charset=utf-8"},text=body)
+    rows=primary_candidates("leis complementares da reforma tributária",transport=httpx.MockTransport(page))
+    assert len(rows)==2 and all("www2.camara.leg.br" in row[0]["url"] for row in rows)
+    assert calls==["www.planalto.gov.br","www2.camara.leg.br"]*2

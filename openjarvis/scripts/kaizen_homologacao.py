@@ -95,7 +95,9 @@ def run():
     law=remote("Contexto e legislação",q2,True,history)
     content=law.get("content","")
     check("Contexto autorizado",marker in content,"Identificador sintético recuperado do contexto")
-    check("Leis centrais",all(re.search(p,content,re.I) for p in [r"\b214\b",r"\b227\b",r"\b2025\b",r"\b2026\b",r"\bIBS\b",r"\bCBS\b",r"Simples Nacional"]),"Verificação estrutural; datas exatas e conteúdo exigem revisão humana")
+    law_sources=law.get("sources",[])
+    source_ok=all(any(s.get("access")=="official_html" and re.search(r"lcp"+n+r"\b|lcp"+n+r"compilado|leicomplementar-"+n+r"-",s.get("url",""),re.I) for s in law_sources) for n in ("214","227"))
+    check("Leis centrais",source_ok and all(re.search(p,content,re.I) for p in [r"\b214\b",r"\b227\b",r"\b2025\b",r"\b2026\b",r"\bIBS\b",r"\bCBS\b",r"Simples Nacional"]),"Exige leitura oficial das duas normas e presença na resposta; revisão semântica permanece necessária")
     general=remote("Conhecimento geral","Explique brevemente a diferença entre Scrum e Kanban. Diferencie requisitos formais de práticas comuns.")
     check("Resposta sem pesquisa externa",bool(general) and not general.get("sources") and not general.get("searched_at"))
     code,after=request(STATUS)
@@ -116,8 +118,8 @@ if __name__=="__main__":
         sys.stdout.reconfigure(encoding="utf-8",errors="replace")
     checks,evidence=run()
     passed=all(c["status"]=="PASS" for c in checks)
-    report={"scenario":"HOM-KAI-004-R4","verdict":"PASS_TECHNICAL" if passed else "FAIL","checks":checks,"evidence":evidence,"limitations":"API local e provedores reais; não homologa clique no navegador nem veracidade semântica integral. Execute sem outras conversas simultâneas."}
-    path=Path.cwd()/"hom-kaizen-r4-result.json"
+    report={"scenario":"HOM-KAI-004-R5","verdict":"PASS_TECHNICAL" if passed else "FAIL","checks":checks,"evidence":evidence,"limitations":"API local e provedores reais; não homologa clique no navegador nem veracidade semântica integral. Execute sem outras conversas simultâneas."}
+    path=Path.cwd()/"hom-kaizen-r5-result.json"
     path.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print("\nRESULTADO:",report["verdict"],"|",sum(c["status"]=="PASS" for c in checks),"/",len(checks))
     print("Relatório:",path)

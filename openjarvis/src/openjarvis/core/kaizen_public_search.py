@@ -26,7 +26,7 @@ def official(url):
     host = urlsplit(url).hostname or ""
     return host == "gov.br" or host.endswith(".gov.br") or host.endswith(".leg.br") or host.endswith(".jus.br")
 
-DIRECT_HOSTS = frozenset({"www.gov.br", "gov.br", "www.planalto.gov.br", "planalto.gov.br", "www.camara.leg.br", "www12.senado.leg.br"})
+DIRECT_HOSTS = frozenset({"www.gov.br", "gov.br", "www.planalto.gov.br", "planalto.gov.br", "www.camara.leg.br", "www12.senado.leg.br", "www2.camara.leg.br", "legis.senado.gov.br"})
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 
 def date_key(value):
@@ -53,21 +53,34 @@ class OfficialHTML(HTMLParser):
         self.skip = []
         self.parts = []
         self.date = ""
+        self.date_parts = []
+        self.hidden = 0
     def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in {"script","style","noscript"}:
+            self.hidden += 1
+        if not self.hidden:
+            self.date_parts.append(" ")
         if tag in {"script","style","nav","footer","header","aside","noscript","svg","form"}:
             self.skip.append(tag)
-        if tag == "meta":
-            a = dict(attrs)
-            if (a.get("property") or a.get("name") or "").lower() in {"article:published_time","datepublished","dc.date.issued","publication_date","dcterms.issued"}:
-                self.date = date_key(a.get("content","")) or self.date
+        if tag in {"meta","time"}:
+            field = (a.get("property") or a.get("name") or a.get("itemprop") or "").lower()
+            if field in {"article:published_time","datepublished","dc.date.issued","dc.date.created","publication_date","dcterms.issued"} and field != "dc.date.created":
+                self.date = date_key(a.get("content") or a.get("datetime") or "") or self.date
         if tag in {"p","div","li","h1","h2","h3","br","tr","section","article"} and not self.skip:
             self.parts.append("\n")
     def handle_endtag(self, tag):
+        if tag in {"script","style","noscript"}:
+            self.hidden = max(0,self.hidden-1)
+        if not self.hidden:
+            self.date_parts.append(" ")
         if self.skip and tag == self.skip[-1]:
             self.skip.pop()
         elif not self.skip and tag in {"p","div","li","h1","h2","h3","tr","section","article"}:
             self.parts.append("\n")
     def handle_data(self, data):
+        if not self.hidden:
+            self.date_parts.append(data)
         if not self.skip:
             self.parts.append(data)
 
@@ -125,20 +138,22 @@ def read_official(url, prompt, transport=None):
         parser = OfficialHTML()
         parser.feed(html)
         lines = [" ".join(line.split()) for line in "".join(parser.parts).splitlines()]
-        lines = [line for line in lines if len(line) >= 45 or re.search(r"LEI COMPLEMENTAR|Publicado em",line,re.I)]
+        lines = [line for line in lines if len(line) >= 45 or re.search(r"LEI COMPLEMENTAR|EMENTA|Publicado em",line,re.I)]
         if not lines:
             return "", ""
         terms = set(re.findall(r"\w{4,}", prompt.lower())) - {"quais","sobre","para","mais","pesquise","brasileira","informe","links","oficiais","considerando","anterior"}
         ranked = sorted(enumerate(lines), key=lambda pair: (-sum(t in pair[1].lower() for t in terms), pair[0]))
-        is_law = bool(re.search(r"/lcp/lcp\d+[^/]*\.htm$",urlsplit(url).path,re.I))
-        if not parser.date and not is_law:
-            match = re.search(r"Publicado\s+em\s+(\d{2})/(\d{2})/(\d{4})", " ".join(lines[:60]), re.I)
+        is_law = bool(re.search(r"/lcp/lcp\d+[^/]*\.htm$|/leicomplementar-\d+-",urlsplit(url).path,re.I))
+        if not is_law:
+            match = re.search(r"Publicado\s+em\s*:?\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})", " ".join(parser.date_parts), re.I)
             if match:
-                parser.date = date_key(f"{match[3]}-{match[2]}-{match[1]}")
+                parser.date = date_key(f"{match[3]}-{int(match[2]):02d}-{int(match[1]):02d}") or parser.date
         if is_law:
-            heading = next((i for i,line in enumerate(lines[:60]) if re.search(r"LEI COMPLEMENTAR\s+N[º°O.]?\s*\d+",line,re.I)),0)
-            head = "\n".join(lines[heading:heading+12])[:1800]
-            tail = "\n".join(line for _,line in sorted(ranked[:8]))[:1700]
+            heading = next((i for i,line in enumerate(lines) if re.search(r"LEI\s+COMPLEMENTAR\s+N[º°O.�]?\s*\d+",line,re.I)),None)
+            if heading is None:
+                return "", ""
+            head = "\n".join(lines[heading:heading+12])[:2300]
+            tail = "\n".join(line for _,line in sorted(ranked[:8]))[:1200]
             text = head+"\n"+tail
         else:
             chosen = sorted(ranked[:12])
@@ -149,9 +164,10 @@ def read_official(url, prompt, transport=None):
 
 # Public primary-source entry points; no cached legal assertions.
 REFORM_LAWS = (
-    ("Lei Complementar 214", "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214compilado.htm"),
-    ("Lei Complementar 227", "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp227.htm"),
+    ("Lei Complementar 214", ("https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214compilado.htm", "https://www2.camara.leg.br/legin/fed/leicom/2025/leicomplementar-214-16-janeiro-2025-796905-norma-pl.html")),
+    ("Lei Complementar 227", ("https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp227.htm", "https://www2.camara.leg.br/legin/fed/leicom/2026/leicomplementar-227-13-janeiro-2026-798657-norma-pl.html")),
 )
+SIMPLES_GUIDANCE = "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/setembro/simples-nacional-2027-entenda-os-novos-prazos-e-faca-sua-escolha-com-consciencia-e-tranquilidade"
 RECEITA_NEWS = "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/"
 
 class NewsLinks(HTMLParser):
@@ -178,10 +194,17 @@ def tax_reform(prompt):
 def primary_candidates(prompt, transport=None):
     result = []
     if tax_reform(prompt) and re.search(r"leis? complementares?|legisla[cç][aã]o|simples nacional",prompt,re.I):
-        for title,url in REFORM_LAWS:
-            text,_ = read_official(url,prompt,transport=transport)
+        for title,urls in REFORM_LAWS:
+            number = title.rsplit(" ",1)[-1]
+            for url in urls:
+                text,_ = read_official(url,prompt,transport=transport)
+                if text and re.search(r"LEI\s+COMPLEMENTAR\s+N[º°O.�]?\s*"+number+r"\b",text,re.I):
+                    result.append(({"title":title,"url":url,"date":"","access":"official_html","date_origin":""},text))
+                    break
+        if re.search(r"simples nacional",prompt,re.I):
+            text,published = read_official(SIMPLES_GUIDANCE,prompt,transport=transport)
             if text:
-                result.append(({"title":title,"url":url,"date":"","access":"official_html","date_origin":""},text))
+                result.append(({"title":"Receita Federal: opções do Simples Nacional para 2027","url":SIMPLES_GUIDANCE,"date":published,"access":"official_html","date_origin":"publication" if published else ""},text))
         return result
     if official_topic(prompt) and current_query(prompt) and re.search(r"receita federal|reforma tribut[aá]ria",prompt,re.I):
         parser = NewsLinks()
