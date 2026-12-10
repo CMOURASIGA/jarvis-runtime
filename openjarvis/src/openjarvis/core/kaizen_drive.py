@@ -21,6 +21,7 @@ AUTH="https://accounts.google.com/o/oauth2/v2/auth"
 REVOKE="https://oauth2.googleapis.com/revoke"
 _LOCK=threading.RLock()
 _PENDING=None
+_PREVIEW=None
 _LAST="Nenhuma autorização em andamento."
 FOLDER="application/vnd.google-apps.folder"
 FORMATS={"application/pdf":".pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document":".docx","text/plain":".txt","text/markdown":".md","application/vnd.google-apps.document":".docx"}
@@ -66,7 +67,8 @@ def _json(client,method,url,**kwargs):
 
 def _token(client,credentials,**fields):
     data=_json(client,"POST",TOKEN,data={"client_id":credentials["client_id"],"client_secret":credentials["client_secret"],**fields})
-    if set(data.get("scope","").split())!={SCOPE} or not isinstance(data.get("access_token"),str):
+    granted=data.get("scope")
+    if (granted is not None and set(granted.split())!={SCOPE}) or (granted is None and fields.get("grant_type")!="refresh_token") or not isinstance(data.get("access_token"),str):
         raise DriveError(403,"Google não confirmou exclusivamente o escopo de leitura do Drive.")
     return data
 
@@ -178,8 +180,12 @@ def _escape(value):
     return value.replace("\\","\\\\").replace("'","\\'")
 
 
+def _metadata(client,headers,file_id):
+    return _json(client,"GET",API+"/files/"+file_id,headers=headers,params={"fields":"id,name,mimeType,size,trashed,capabilities(canDownload),modifiedTime,version"})
+
+
 def _download(client,headers,file_id):
-    meta=_json(client,"GET",API+"/files/"+file_id,headers=headers,params={"fields":"id,name,mimeType,size,trashed,capabilities(canDownload),modifiedTime"})
+    meta=_metadata(client,headers,file_id)
     mime=meta.get("mimeType")
     if meta.get("trashed") or mime not in FORMATS or meta.get("capabilities",{}).get("canDownload") is not True:
         raise DriveError(400,"Arquivo não suportado ou download não permitido.")
@@ -207,12 +213,16 @@ def _download(client,headers,file_id):
 
 
 def execute(action,body):
+    global _PREVIEW
     _path()
     with _LOCK:
         if action=="accounts" and body=={}:
             return {"accounts":[{"id":r["id"],"email":r["email"]} for r in _accounts()],"pending":_PENDING is not None,"message":_LAST}
         if action=="start":
             return start(body)
+        if action=="cancel-preview" and body=={}:
+            _PREVIEW=None
+            return {"cleared":True}
         rows=_accounts()
         row=next((r for r in rows if r["id"]==body.get("account")),None)
         if row is None:
@@ -224,6 +234,7 @@ def execute(action,body):
                 result=client.post(REVOKE,data={"token":row["refresh_token"]})
                 if result.status_code!=200:
                     raise DriveError(502,"Revogação não confirmada. Credencial local preservada; revogue também em myaccount.google.com/connections.")
+                _PREVIEW=None
                 _store([r for r in rows if r["id"]!=row["id"]])
                 return {"revoked":True}
             if action=="forget":
@@ -253,11 +264,19 @@ def execute(action,body):
                 raise ValueError("Solicitação inválida.")
             if action=="import" and (body["confirmed"] is not True or not isinstance(body["digest"],str)):
                 raise ValueError("Confirme a importação privada.")
-            name,encoded,meta=_download(client,headers,_id(body["file"]))
-            provenance={"provider":"google_drive","account":row["email"],"file_id":meta["id"],"modified_time":meta.get("modifiedTime","")}
-            preview=memory.execute(body["scope"],"document-preview",{"filename":name,"data":encoded},provenance=provenance)
+            file_id=_id(body["file"])
             if action=="preview":
+                _PREVIEW=None
+                name,encoded,meta=_download(client,headers,file_id)
+                provenance={"provider":"google_drive","account":row["email"],"file_id":meta["id"],"modified_time":meta.get("modifiedTime",""),"version":meta.get("version","")}
+                preview=memory.execute(body["scope"],"document-preview",{"filename":name,"data":encoded},provenance=provenance)
+                _PREVIEW={"account":row["id"],"file":file_id,"scope":body["scope"],"digest":preview["digest"],"name":name,"encoded":encoded,"meta":meta,"origin":provenance,"expires":time.monotonic()+300}
                 return preview
-            if not hmac.compare_digest(preview["digest"],body["digest"]):
-                raise DriveError(409,"Arquivo ou origem alterados. Revise novamente.")
-            return memory.execute(body["scope"],"document-import",{"filename":name,"data":encoded,"digest":preview["digest"],"confirmed":True,"classification":"private"},provenance=provenance)
+            pending=_PREVIEW
+            _PREVIEW=None
+            if not pending or time.monotonic()>pending["expires"] or any(pending[k]!=body[k] for k in ("account","file","scope")) or not hmac.compare_digest(pending["digest"],body["digest"]):
+                raise DriveError(409,"Revisão ausente, expirada ou divergente. Revise novamente.")
+            current=_metadata(client,headers,file_id)
+            if current!=pending["meta"] or not current.get("version"):
+                raise DriveError(409,"Arquivo alterado ou versão não confirmada. Revise novamente.")
+            return memory.execute(body["scope"],"document-import",{"filename":pending["name"],"data":pending["encoded"],"digest":pending["digest"],"confirmed":True,"classification":"private"},provenance=pending["origin"])
