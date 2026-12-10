@@ -29,7 +29,7 @@ def run(live):
         check("Consulta local encontra privado e público",status==200 and private_marker in local and public_marker in local and other_marker not in local)
         query="Qual é o identificador fictício de "+tag+"? Repita exatamente."
         status,preview=api("professional","public-preview",{"query":query})
-        check("Revisão pública exclui privado e outro contexto",status==200 and public_marker in preview.get("context","") and private_marker not in json.dumps(preview) and other_marker not in json.dumps(preview))
+        check("Revisão pública contém exclusivamente o registro sintético autorizado",status==200 and bool(preview.get("hits")) and all(h.get("id")==rows[1][1]["id"] for h in preview["hits"]) and public_marker in preview.get("context","") and private_marker not in json.dumps(preview) and other_marker not in json.dumps(preview))
         if status!=200 or not preview.get("digest"):
             return
         digest=preview["digest"]
@@ -41,7 +41,8 @@ def run(live):
         if not all(c["pass"] for c in checks):
             return
         if live:
-            if before is None or before[1]>=100:
+            stat,quota=call("/v1/kaizen/cloudflare/status")
+            if stat!=200 or before is None or quota.get("daily_estimated_remaining",0)<100 or quota.get("session_attempts",100)>=quota.get("session_limit",100) or before[1]>=100:
                 check("Margem para inferência",False)
                 return
             status,answer=api("professional","public-answer",{"query":query,"digest":digest,"consent":True})
@@ -59,7 +60,7 @@ def run(live):
         status,_=api("professional","public-answer",{"query":query,"digest":digest,"consent":True})
         check("Bloqueio após reclassificação",status==409)
         status,data=api("professional","public-preview",{"query":query})
-        check("Nova revisão não contém registro reclassificado",status==200 and not data.get("hits"))
+        check("Nova revisão não contém registro reclassificado",status==200 and all(h.get("id")!=rows[1][1]["id"] for h in data.get("hits",[])) and public_marker not in data.get("context",""))
     finally:
         cleaned=True
         for scope,row in rows:

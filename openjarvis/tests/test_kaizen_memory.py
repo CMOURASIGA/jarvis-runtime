@@ -85,3 +85,13 @@ def test_public_memory_preview_and_answer(isolated,monkeypatch):
         m.execute("professional","public-answer",{"query":"Projeto Alfa","digest":snap["digest"],"consent":True})
     assert len(calls)==1
     assert m.execute("professional","search",{"query":"SEGREDO"})["hits"][0]["id"]==private["id"]
+
+def test_public_memory_current_topic_stops_without_inference(isolated,monkeypatch):
+    from openjarvis.core import kaizen_cloudflare as cf
+    m.execute("specialized","create",fields(title="Legislação",content="Lei de teste",classification="public"))
+    query="Qual lei vigente?"
+    snapshot=m.execute("specialized","public-preview",{"query":query})
+    monkeypatch.setattr(cf,"ask",lambda *a,**k:pytest.fail("Unexpected inference"))
+    with pytest.raises(cf.CloudflareError) as error:
+        m.execute("specialized","public-answer",{"query":query,"digest":snapshot["digest"],"consent":True})
+    assert error.value.status==403
