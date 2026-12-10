@@ -68,6 +68,7 @@ export default defineConfig({
     proxy: {
       // Credential operations never follow a configurable remote API target.
       '/v1/kaizen/credentials': {target:'http://127.0.0.1:8000',changeOrigin:true},
+      '/v1/kaizen/drive': {target:'http://127.0.0.1:8000',changeOrigin:true},
       '/v1/kaizen/knowledge': {target:'http://127.0.0.1:8000',changeOrigin:true},
       '/v1/kaizen/hardware': {target:'http://127.0.0.1:8000',changeOrigin:true},
       // ws: true is required for the /v1/agents/events WebSocket. Without it

@@ -105,6 +105,8 @@ def _retrieve(rows, query):
                     if document:
                         hit["locator"]=unit["label"]
                         hit["document"]=document["filename"]
+                        if document.get("origin"):
+                            hit["origin"]=document["origin"]
                     hits.append(hit)
     hits.sort(key=lambda hit:(-hit["score"],hit["id"],hit["offset"]))
     return hits[:8]
@@ -145,7 +147,7 @@ def answer_public(scope, body):
     return {"content":result["content"],"finish_reason":result.get("finish_reason"),"usage":result.get("usage",{}),"hits":snapshot["hits"]}
 
 
-def execute(scope, action, body):
+def execute(scope, action, body, *, provenance=None):
     if action in ("document-preview","document-import"):
         from openjarvis.core import kaizen_documents as documents
         path=_path(scope)
@@ -155,6 +157,9 @@ def execute(scope, action, body):
         if action=="document-import" and (body["confirmed"] is not True or body["classification"] not in CLASSIFICATIONS or not isinstance(body["digest"],str)):
             raise ValueError("Confirme a classificação e a revisão do documento.")
         preview=documents.preview(body["filename"],body["data"])
+        if provenance is not None:
+            preview["origin"]=provenance
+            preview["digest"]=hashlib.sha256(json.dumps(preview,ensure_ascii=False,sort_keys=True).encode("utf-8")).hexdigest()
         with _cross_process_lock(path.with_suffix(".lock")):
             rows=_load(path)
             duplicate=next((r for r in rows if r.get("document",{}).get("sha256")==preview["sha256"]),None)
@@ -212,6 +217,8 @@ def execute(scope, action, body):
             _save(path,rows)
             return {"deleted":True}
         if action=="document-classify":
+            if row.get("document",{}).get("origin",{}).get("provider")=="google_drive" and body["classification"]!="private":
+                raise ValueError("Documentos Google permanecem privados neste piloto.")
             if not row.get("document") or body["classification"] not in CLASSIFICATIONS:
                 raise ValueError("Classificação documental inválida.")
             row=dict(row,classification=body["classification"])
