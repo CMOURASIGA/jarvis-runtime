@@ -1,0 +1,26 @@
+name: Kaizen frontend validation
+on:
+  push:
+    branches: [develop]
+    paths: ['openjarvis/frontend/**', '.github/workflows/kaizen-frontend.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: openjarvis/frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install -g npm@11.19.0
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
