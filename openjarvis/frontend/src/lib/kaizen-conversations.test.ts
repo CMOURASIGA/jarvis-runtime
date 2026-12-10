@@ -1,0 +1,6 @@
+import {expect,it} from 'vitest';
+import {editConversation,filterConversations,exportConversation} from './kaizen-conversations';
+import type {Conversation} from '../types';
+const base:Conversation={id:'a',title:'Gestão',model:'test',createdAt:1,updatedAt:2,messages:[]};
+it('preserves messages while organizing, pinning and archiving',()=>{const c=editConversation(base,{title:'Projeto',folder:'Consult Services',pinned:true});expect(c.messages).toBe(base.messages);expect(c.title).toBe('Projeto');expect(filterConversations([base,c],'consult','*',false)).toEqual([c]);const archived=editConversation(c,{archived:true});expect(filterConversations([archived],'','*',false)).toEqual([]);expect(filterConversations([archived],'','*',true)).toEqual([archived]);expect(filterConversations([editConversation(archived,{archived:false})],'','Consult Services',false)).toHaveLength(1);});
+it('exports portable history without remote authorization flags',()=>{const c={...base,messages:[{role:'user',content:'local',publicCloudApproved:true}]} as Conversation;const exported=exportConversation(c);expect(exported).toContain('local');expect(exported).not.toContain('publicCloudApproved');expect(JSON.parse(exported).version).toBe(1);});

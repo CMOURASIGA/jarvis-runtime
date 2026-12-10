@@ -15,6 +15,7 @@ import type {
   TokenUsage,
 } from '../types';
 import type { ManagedAgent } from './api';
+import { editConversation, type ConversationPatch } from './kaizen-conversations';
 import { isEmbedOnlyModel } from './model-capabilities';
 import { serializeToolCallArguments } from './tool-call';
 
@@ -191,6 +192,7 @@ interface AppState {
   createConversation: (model?: string) => string;
   selectConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
+  editConversation: (id:string, patch:ConversationPatch) => boolean;
   loadMessages: (conversationId: string | null) => void;
   addMessage: (conversationId: string, message: ChatMessage) => void;
   updateLastAssistant: (
@@ -384,6 +386,19 @@ export const useAppStore = create<AppState>((set, get) => {
       });
     },
 
+    editConversation: (id, patch) => {
+      if(get().streamState.isStreaming && get().streamState.conversationId===id)return false;
+      const stored=loadConversations();
+      if(!stored.conversations[id])return false;
+      stored.conversations[id]=editConversation(stored.conversations[id],patch);
+      if(patch.archived===true && stored.activeId===id){
+        stored.activeId=Object.values(stored.conversations).filter(c=>!c.archived).sort((a,b)=>b.updatedAt-a.updatedAt)[0]?.id??null;
+      }
+      try{saveConversations(stored);}catch{return false;}
+      set({conversations:Object.values(stored.conversations).sort((a,b)=>b.updatedAt-a.updatedAt),activeId:stored.activeId,messages:stored.activeId?stored.conversations[stored.activeId]?.messages??[]:[]});
+      return true;
+    },
+
     deleteConversation: (id: string) => {
       const streamState = get().streamState;
       if (streamState.isStreaming && streamState.conversationId === id) return;
@@ -391,7 +406,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const store = loadConversations();
       delete store.conversations[id];
       if (store.activeId === id) {
-        const remaining = Object.keys(store.conversations);
+        const remaining = Object.values(store.conversations).filter(c=>!c.archived).map(c=>c.id);
         store.activeId = remaining.length > 0 ? remaining[0] : null;
       }
       saveConversations(store);

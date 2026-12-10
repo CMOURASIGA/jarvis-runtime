@@ -1,3 +1,4 @@
+import { modelDisplayName } from '../lib/kaizen-navigation';
 import { KaizenModelCenter } from '../components/KaizenModelCenter';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
@@ -37,114 +38,6 @@ import {
   type MemoryStats,
 } from '../lib/api';
 
-const CLOUD_KEY_STATUS_CHANGED = 'openjarvis-cloud-key-status-changed';
-
-function ApiKeyInput({
-  keyName,
-  placeholder,
-  toolName,
-}: {
-  keyName: string;
-  placeholder: string;
-  toolName?: string;
-}) {
-  const [value, setValue] = useState('');
-  const [saved, setSaved] = useState(false);
-  const [hasKey, setHasKey] = useState(false);
-  const [error, setError] = useState('');
-  const desktopKeyStorage = isTauri();
-  const serverToolStorage = !desktopKeyStorage && !!toolName;
-  const canManage = desktopKeyStorage || serverToolStorage;
-
-  const refresh = useCallback(async () => {
-    if (!canManage) {
-      setHasKey(false);
-      return;
-    }
-    try {
-      const status = desktopKeyStorage
-        ? await getCloudKeyStatus()
-        : await fetchToolCredentialStatus(toolName!);
-      setHasKey(!!status[keyName]);
-    } catch {
-      setHasKey(false);
-    }
-  }, [canManage, desktopKeyStorage, keyName, toolName]);
-
-  useEffect(() => {
-    void refresh();
-    window.addEventListener(CLOUD_KEY_STATUS_CHANGED, refresh);
-    return () => window.removeEventListener(CLOUD_KEY_STATUS_CHANGED, refresh);
-  }, [refresh]);
-
-  const save = async (v: string) => {
-    const next = v.trim();
-    if (!next) return;
-    setError('');
-    try {
-      if (desktopKeyStorage) {
-        await saveCloudKey(keyName, next);
-      } else if (toolName) {
-        await saveToolCredentials(toolName, { [keyName]: next });
-      } else {
-        return;
-      }
-      setValue('');
-      setHasKey(true);
-      setSaved(true);
-      window.dispatchEvent(new Event(CLOUD_KEY_STATUS_CHANGED));
-      setTimeout(() => setSaved(false), 2000);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to save API key');
-    }
-  };
-
-  const remove = async () => {
-    setError('');
-    try {
-      if (desktopKeyStorage) {
-        await saveCloudKey(keyName, '');
-      } else if (toolName) {
-        await deleteToolCredential(toolName, keyName);
-      } else {
-        return;
-      }
-      setValue('');
-      setHasKey(false);
-      setSaved(true);
-      window.dispatchEvent(new Event(CLOUD_KEY_STATUS_CHANGED));
-      setTimeout(() => setSaved(false), 2000);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to remove API key');
-    }
-  };
-
-  return (
-    <div className="flex items-center gap-2">
-      <input
-        type="password"
-        value={value}
-        onChange={e => setValue(e.target.value)}
-        onBlur={() => { if (value.trim()) void save(value); }}
-        placeholder={hasKey ? (desktopKeyStorage ? 'Saved in secure storage' : 'Saved by local server') : placeholder}
-        disabled={!canManage}
-        className="w-48 px-2 py-1 rounded text-xs"
-        style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }} />
-      {hasKey && (
-        <button
-          onClick={() => void remove()}
-          className="px-2 py-1 rounded text-[10px] cursor-pointer"
-          style={{ color: 'var(--color-error)', border: '1px solid var(--color-error)' }}
-        >
-          Remove
-        </button>
-      )}
-      {saved && <span className="text-[10px]" style={{ color: 'var(--color-success)' }}>Saved</span>}
-      {error && <span className="text-[10px]" style={{ color: 'var(--color-error)' }}>{error}</span>}
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div
@@ -161,7 +54,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function SettingRow({ label, description, children }: { label: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between py-3" style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3" style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
       <div className="min-w-0">
         <div className="text-sm" style={{ color: 'var(--color-text)' }}>{label}</div>
         {description && (
@@ -189,20 +82,20 @@ export function MemoryStatusRow({
   const description = status.kind === 'error'
     ? status.message
     : status.kind === 'loading'
-      ? 'Checking memory backend...'
+      ? 'Consultando a memória...'
       : stats?.backend === 'none'
-        ? 'Memory is not configured'
-        : `${stats?.backend} backend — ${stats?.entries} entries`;
+        ? 'Memória não configurada'
+        : `${stats?.backend}: ${stats?.entries} registros`;
   const label = status.kind === 'loading'
-    ? 'Checking...'
+    ? 'Consultando...'
     : stats?.backend === 'none'
-      ? 'Not configured'
+      ? 'Não configurado'
       : stats
-        ? `${stats.entries} entries`
-        : 'Unavailable';
+        ? `${stats.entries} registros`
+        : 'Indisponível';
 
   return (
-    <SettingRow label="Memory status" description={description}>
+    <SettingRow label="Estado da memória" description={description}>
       <div className="flex items-center gap-2">
         <Brain size={14} style={{ color: stats && stats.backend !== 'none' ? 'var(--color-accent)' : 'var(--color-text-tertiary)' }} />
         <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-secondary)' }}>
@@ -215,7 +108,7 @@ export function MemoryStatusRow({
             className="text-xs underline cursor-pointer whitespace-nowrap"
             style={{ color: 'var(--color-accent)' }}
           >
-            Retry
+            Tentar novamente
           </button>
         )}
       </div>
@@ -224,9 +117,9 @@ export function MemoryStatusRow({
 }
 
 const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', label: 'Claro', icon: Sun },
+  { value: 'dark', label: 'Escuro', icon: Moon },
+  { value: 'system', label: 'Sistema', icon: Monitor },
 ];
 
 export function SettingsPage() {
@@ -235,6 +128,7 @@ export function SettingsPage() {
   const updateSettings = useAppStore((s) => s.updateSettings);
   const conversations = useAppStore((s) => s.conversations);
   const serverInfo = useAppStore((s) => s.serverInfo);
+  const selectedModel = useAppStore(s=>s.selectedModel);
   const [healthy, setHealthy] = useState<boolean | null>(null);
   const [speechBackendAvailable, setSpeechBackendAvailable] = useState<boolean | null>(null);
   const [ttsBackend, setTtsBackend] = useState<{ available: boolean; backend?: string; voice_id?: string } | null>(null);
@@ -242,51 +136,6 @@ export function SettingsPage() {
 
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus>({ kind: 'loading' });
   const memoryRequestId = useRef(0);
-  const [memoryEnabled, setMemoryEnabled] = useState(() => {
-    try { return localStorage.getItem('openjarvis-memory-enabled') !== 'false'; } catch { return true; }
-  });
-  const [memoryBackend, setMemoryBackend] = useState(() => {
-    try { return localStorage.getItem('openjarvis-memory-backend') || 'sqlite'; } catch { return 'sqlite'; }
-  });
-  const [memoryTopK, setMemoryTopK] = useState(() => {
-    try { return parseInt(localStorage.getItem('openjarvis-memory-top-k') || '5'); } catch { return 5; }
-  });
-  const [memoryMinScore, setMemoryMinScore] = useState(() => {
-    try { return parseFloat(localStorage.getItem('openjarvis-memory-min-score') || '0.1'); } catch { return 0.1; }
-  });
-  const [memoryMaxTokens, setMemoryMaxTokens] = useState(() => {
-    try { return parseInt(localStorage.getItem('openjarvis-memory-max-tokens') || '2048'); } catch { return 2048; }
-  });
-
-  const [srcKind, setSrcKind] = useState<InferenceSource['kind']>('ollama');
-  const [customHost, setCustomHost] = useState('http://localhost:1234/v1');
-  const [customModel, setCustomModel] = useState('');
-  const [customEngine, setCustomEngine] = useState('lmstudio');
-  const [customKey, setCustomKey] = useState('');
-  const [srcMsg, setSrcMsg] = useState('');
-
-  useEffect(() => {
-    getInferenceSource().then((s) => {
-      setSrcKind(s.kind);
-      if (s.host) setCustomHost(s.host);
-      if (s.model) setCustomModel(s.model);
-      if (s.engine) setCustomEngine(s.engine);
-    }).catch(() => {});
-  }, []);
-
-  const saveSource = useCallback(async () => {
-    try {
-      if (srcKind === 'custom') {
-        await setInferenceSource({ kind: 'custom', host: customHost, model: customModel, engine: customEngine, apiKey: customKey || undefined });
-      } else {
-        await setInferenceSource({ kind: 'ollama' });
-      }
-      setSrcMsg('Saved — restart the app to apply.');
-    } catch (e: any) {
-      setSrcMsg(e?.message ?? 'Failed to save.');
-    }
-  }, [srcKind, customHost, customModel, customEngine, customKey]);
-
   const refreshMemoryStatus = useCallback(async () => {
     const requestId = ++memoryRequestId.current;
     setMemoryStatus({ kind: 'loading' });
@@ -331,12 +180,12 @@ export function SettingsPage() {
   };
 
   const handleExport = () => {
-    const data = localStorage.getItem('openjarvis-conversations') || '{}';
+    const data = JSON.stringify(JSON.parse(localStorage.getItem('openjarvis-conversations') || '{}'),(key,value)=>key==='publicCloudApproved'?undefined:value,2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `openjarvis-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `kaizen-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -352,12 +201,18 @@ export function SettingsPage() {
       reader.onload = (ev) => {
         try {
           const data = JSON.parse(ev.target?.result as string);
-          if (data.version === 1) {
-            localStorage.setItem('openjarvis-conversations', JSON.stringify(data));
+          if (data.version === 1 && data.conversations && typeof data.conversations==='object' && !Array.isArray(data.conversations)) {
+            if (useAppStore.getState().streamState.isStreaming) {window.alert('Interrompa a geração antes de importar.');return;}
+            const rows=Object.entries(data.conversations);
+            if(!rows.every(([id,c]:[string,any])=>c&&id===c.id&&typeof c.title==='string'&&Array.isArray(c.messages)&&c.messages.every((m:any)=>m&&typeof m.content==='string'&&typeof m.role==='string')))throw Error('Formato inválido');
+            if(!window.confirm('Importar as conversas sem sobrescrever as existentes? O histórico importado não terá autorização de envio remoto.'))return;
+            const current=JSON.parse(localStorage.getItem('openjarvis-conversations')||'{"version":1,"conversations":{},"activeId":null}');
+            for(const [id,c] of rows as [string,any][]){if(!Object.hasOwn(current.conversations,id)&&!['__proto__','constructor','prototype'].includes(id)){for(const m of c.messages)delete m.publicCloudApproved;current.conversations[id]=c;}}
+            localStorage.setItem('openjarvis-conversations', JSON.stringify(current));
             useAppStore.getState().loadConversations();
             showSaved();
           }
-        } catch {}
+        } catch {window.alert('Não foi possível importar o arquivo.');}
       };
       reader.readAsText(file);
     };
@@ -366,6 +221,7 @@ export function SettingsPage() {
 
   const [confirmClear, setConfirmClear] = useState(false);
   const handleClear = () => {
+    if(useAppStore.getState().streamState.isStreaming){window.alert('Interrompa a geração antes de excluir.');return;}
     if (!confirmClear) {
       setConfirmClear(true);
       setTimeout(() => setConfirmClear(false), 3000);
@@ -373,36 +229,38 @@ export function SettingsPage() {
     }
     localStorage.removeItem('openjarvis-conversations');
     useAppStore.getState().loadConversations();
+    useAppStore.getState().loadMessages(null);
     setConfirmClear(false);
     showSaved();
   };
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-10">
+    <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 py-8" style={{background:"radial-gradient(ellipse at 30% 0%, #102b3c33, transparent 75%)"}}>
       <div className="max-w-2xl mx-auto">
         <header className="mb-6">
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-lg font-semibold" style={{ color: 'var(--color-text)' }}>
-              Settings
+              Configurações
             </h1>
             {saved && (
               <span className="flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{
                 background: 'var(--color-accent-subtle)',
                 color: 'var(--color-success)',
               }}>
-                <Check size={12} /> Saved
+                <Check size={12} /> Salvo
               </span>
             )}
           </div>
           <p className="text-sm mt-2 max-w-2xl" style={{ color: 'var(--color-text-secondary)' }}>
-            App preferences — appearance, model defaults, keyboard shortcuts, and data management.
+            Preferências do Kaizen, modelos, voz, memória e dados locais.
           </p>
         </header>
 
         <div className="flex flex-col gap-4">
+          <Section title="Central de modelos"><KaizenModelCenter /></Section>
           {/* Appearance */}
-          <Section title="Appearance">
-            <SettingRow label="Theme" description="Choose how OpenJarvis looks">
+          <Section title="Aparência">
+            <SettingRow label="Tema" description="Escolha a aparência do Kaizen">
               <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
                 {themeOptions.map((opt) => {
                   const isActive = settings.theme === opt.value;
@@ -424,7 +282,7 @@ export function SettingsPage() {
                 })}
               </div>
             </SettingRow>
-            <SettingRow label="Font size">
+            <SettingRow label="Tamanho da fonte">
               <select
                 value={settings.fontSize}
                 onChange={(e) => { updateSettings({ fontSize: e.target.value as any }); showSaved(); }}
@@ -435,17 +293,17 @@ export function SettingsPage() {
                   border: '1px solid var(--color-border)',
                 }}
               >
-                <option value="small">Small</option>
-                <option value="default">Default</option>
-                <option value="large">Large</option>
+                <option value="small">Pequena</option>
+                <option value="default">Padrão</option>
+                <option value="large">Grande</option>
               </select>
             </SettingRow>
             <SettingRow
-              label="Time zone"
-              description={`Dates and times in answers use this zone. Now: ${resolveTimeZone(settings.timeZone)} (${utcOffsetLabel(resolveTimeZone(settings.timeZone))})`}
+              label="Fuso horário"
+              description={`Fuso utilizado nas respostas. Atual: ${resolveTimeZone(settings.timeZone)} (${utcOffsetLabel(resolveTimeZone(settings.timeZone))})`}
             >
               <select
-                aria-label="Time zone"
+                aria-label="Fuso horário"
                 value={settings.timeZone}
                 onChange={(e) => { updateSettings({ timeZone: e.target.value }); showSaved(); }}
                 className="text-sm px-3 py-1.5 rounded-lg outline-none cursor-pointer max-w-[14rem]"
@@ -455,7 +313,7 @@ export function SettingsPage() {
                   border: '1px solid var(--color-border)',
                 }}
               >
-                <option value="">Automatic ({deviceTimeZone()})</option>
+                <option value="">Automático ({deviceTimeZone()})</option>
                 {timeZones.map((zone) => (
                   <option key={zone} value={zone}>{zone}</option>
                 ))}
@@ -464,212 +322,35 @@ export function SettingsPage() {
           </Section>
 
           {/* Connection */}
-          <Section title="Connection">
-            <SettingRow label="Server status" description={serverInfo ? `${serverInfo.engine} / ${serverInfo.model}` : 'Not connected'}>
+          <Section title="Conexão">
+            <SettingRow label="Servidor local" description={serverInfo ? `${serverInfo.engine} / ${serverInfo.model}` : 'Não conectado'}>
               <div className="flex items-center gap-2">
                 <span
                   className="w-2 h-2 rounded-full"
                   style={{ background: healthy === true ? 'var(--color-success)' : healthy === false ? 'var(--color-error)' : 'var(--color-text-tertiary)' }}
                 />
                 <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                  {healthy === true ? 'Connected' : healthy === false ? 'Disconnected' : 'Checking...'}
+                  {healthy === true ? 'Conectado' : healthy === false ? 'Desconectado' : 'Consultando...'}
                 </span>
               </div>
             </SettingRow>
-            <SettingRow label="API URL" description="Set if backend runs on a different port or host">
-              <input
-                type="text"
-                value={settings.apiUrl}
-                onChange={(e) => { updateSettings({ apiUrl: e.target.value }); showSaved(); }}
-                placeholder="http://localhost:8000"
-                className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                style={{
-                  background: 'var(--color-bg-secondary)',
-                  color: 'var(--color-text)',
-                  border: '1px solid var(--color-border)',
-                }}
-              />
-            </SettingRow>
-            <SettingRow label="API key" description="Required only if the server was started with an API key">
-              <input
-                type="password"
-                value={settings.apiKey}
-                onChange={(e) => { updateSettings({ apiKey: e.target.value }); showSaved(); }}
-                placeholder="OPENJARVIS_API_KEY"
-                autoComplete="off"
-                className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                style={{
-                  background: 'var(--color-bg-secondary)',
-                  color: 'var(--color-text)',
-                  border: '1px solid var(--color-border)',
-                }}
-              />
-            </SettingRow>
+            <SettingRow label="Modelo selecionado" description="Modelo utilizado nas novas solicitações"><span className="text-xs">{modelDisplayName(selectedModel||'Nenhum')}</span></SettingRow>
+            <SettingRow label="Endereço do servidor" description="Configuração avançada bloqueada neste piloto"><span className="text-xs">{settings.apiUrl||'Servidor local (proxy)'}</span></SettingRow>
           </Section>
 
-          {/* Inference source */}
-          <Section title="Inference source">
-            <SettingRow label="Source" description="Where the app runs models. Applies after restart.">
-              <select
-                value={srcKind}
-                onChange={(e) => { setSrcKind(e.target.value as InferenceSource['kind']); setSrcMsg(''); }}
-                className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                style={{ background: 'var(--color-bg-secondary)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}
-              >
-                <option value="ollama">Bundled Ollama (default)</option>
-                <option value="custom">Custom OpenAI-compatible server</option>
-              </select>
-            </SettingRow>
-            {srcKind === 'custom' && (
-              <>
-                <SettingRow label="Server URL" description="e.g. LM Studio: http://localhost:1234/v1">
-                  <input type="text" value={customHost} onChange={(e) => { setCustomHost(e.target.value); setSrcMsg(''); }} placeholder="http://localhost:1234/v1"
-                    className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                    style={{ background: 'var(--color-bg-secondary)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }} />
-                </SettingRow>
-                <SettingRow label="Model" description="Model id served by your endpoint">
-                  <input type="text" value={customModel} onChange={(e) => { setCustomModel(e.target.value); setSrcMsg(''); }} placeholder="qwen2.5-7b-instruct"
-                    className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                    style={{ background: 'var(--color-bg-secondary)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }} />
-                </SettingRow>
-                <SettingRow label="Server type" description="OpenAI-compatible engine">
-                  <select value={customEngine} onChange={(e) => { setCustomEngine(e.target.value); setSrcMsg(''); }}
-                    className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                    style={{ background: 'var(--color-bg-secondary)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}>
-                    <option value="lmstudio">LM Studio</option>
-                    <option value="vllm">vLLM</option>
-                    <option value="sglang">SGLang</option>
-                    <option value="llamacpp">llama.cpp</option>
-                    <option value="mlx">MLX</option>
-                  </select>
-                </SettingRow>
-                <SettingRow label="API key (optional)" description="Only if your server requires one">
-                  <input type="password" value={customKey} onChange={(e) => { setCustomKey(e.target.value); setSrcMsg(''); }} placeholder="leave blank if none"
-                    className="text-sm px-3 py-1.5 rounded-lg outline-none w-56"
-                    style={{ background: 'var(--color-bg-secondary)', color: 'var(--color-text)', border: '1px solid var(--color-border)' }} />
-                </SettingRow>
-              </>
-            )}
-            <SettingRow label="" description={srcMsg}>
-              <button onClick={saveSource}
-                className="text-sm px-3 py-1.5 rounded-lg outline-none cursor-pointer"
-                style={{ background: 'var(--color-accent, var(--color-bg-tertiary))', color: 'var(--color-text)', border: '1px solid var(--color-border)' }}>
-                Save inference source
-              </button>
-            </SettingRow>
-          </Section>
-
-          <Section title="Central de modelos">
-            <KaizenModelCenter />
-          </Section>
-
-          {/* Tools */}
-          <Section title="Tools">
-            <SettingRow label="Web Search" description="Tavily key for web search tool">
-              <ApiKeyInput keyName="TAVILY_API_KEY" placeholder="tvly-..." toolName="web_search" />
-            </SettingRow>
+          <Section title="Integrações e pesquisa">
+            <p className="text-sm">Pesquisa pública: You.com e fontes oficiais, mediante autorização. Outros provedores e ferramentas ainda não homologados não podem ser configurados por esta tela.</p>
           </Section>
 
           {/* Memory */}
-          <Section title="Memory">
+          <Section title="Memória">
             <MemoryStatusRow status={memoryStatus} onRetry={() => { void refreshMemoryStatus(); }} />
-            <SettingRow label="Use memory context" description="Automatically inject relevant memories into conversations">
-              <button
-                onClick={() => {
-                  const next = !memoryEnabled;
-                  setMemoryEnabled(next);
-                  try { localStorage.setItem('openjarvis-memory-enabled', String(next)); } catch {}
-                  showSaved();
-                }}
-                className="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
-                style={{
-                  background: memoryEnabled ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
-                }}
-              >
-                <span
-                  className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform bg-white"
-                  style={{
-                    transform: memoryEnabled ? 'translateX(20px)' : 'translateX(0)',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                  }}
-                />
-              </button>
-            </SettingRow>
-            <SettingRow label="Memory backend" description="Which retrieval engine to use">
-              <select
-                value={memoryBackend}
-                onChange={(e) => {
-                  setMemoryBackend(e.target.value);
-                  try { localStorage.setItem('openjarvis-memory-backend', e.target.value); } catch {}
-                  showSaved();
-                }}
-                className="text-sm px-3 py-1.5 rounded-lg outline-none cursor-pointer"
-                style={{
-                  background: 'var(--color-bg-secondary)',
-                  color: 'var(--color-text)',
-                  border: '1px solid var(--color-border)',
-                }}
-              >
-                <option value="sqlite">sqlite</option>
-                <option value="faiss">faiss</option>
-                <option value="bm25">bm25</option>
-                <option value="colbert">colbert</option>
-                <option value="hybrid">hybrid</option>
-              </select>
-            </SettingRow>
-            <SettingRow label="Results to inject" description={`${memoryTopK}`}>
-              <input
-                type="range"
-                min="1"
-                max="20"
-                step="1"
-                value={memoryTopK}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value);
-                  setMemoryTopK(v);
-                  try { localStorage.setItem('openjarvis-memory-top-k', String(v)); } catch {}
-                  showSaved();
-                }}
-                className="w-32 cursor-pointer accent-[var(--color-accent)]"
-              />
-            </SettingRow>
-            <SettingRow label="Min relevance score" description={`${memoryMinScore}`}>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={memoryMinScore}
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value);
-                  setMemoryMinScore(v);
-                  try { localStorage.setItem('openjarvis-memory-min-score', String(v)); } catch {}
-                  showSaved();
-                }}
-                className="w-32 cursor-pointer accent-[var(--color-accent)]"
-              />
-            </SettingRow>
-            <SettingRow label="Max context tokens" description={`${memoryMaxTokens}`}>
-              <input
-                type="range"
-                min="256"
-                max="8192"
-                step="256"
-                value={memoryMaxTokens}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value);
-                  setMemoryMaxTokens(v);
-                  try { localStorage.setItem('openjarvis-memory-max-tokens', String(v)); } catch {}
-                  showSaved();
-                }}
-                className="w-32 cursor-pointer accent-[var(--color-accent)]"
-              />
-            </SettingRow>
+            <p className="text-sm">Configuração da memória privada reservada à próxima homologação. Nenhum conteúdo privado é enviado automaticamente à Cloudflare.</p>
           </Section>
 
           {/* Model defaults */}
-          <Section title="Model Defaults">
-            <SettingRow label="Temperature" description={`${settings.temperature}`}>
+          <Section title="Parâmetros de IA local">
+            <SettingRow label="Temperatura" description={`${settings.temperature}`}>
               <input
                 type="range"
                 min="0"
@@ -680,7 +361,7 @@ export function SettingsPage() {
                 className="w-32 cursor-pointer accent-[var(--color-accent)]"
               />
             </SettingRow>
-            <SettingRow label="Max tokens" description={`${settings.maxTokens}`}>
+            <SettingRow label="Limite de tokens" description={`${settings.maxTokens}`}>
               <input
                 type="range"
                 min="256"
@@ -694,8 +375,8 @@ export function SettingsPage() {
           </Section>
 
           {/* Speech */}
-          <Section title="Speech">
-            <SettingRow label="Speech-to-Text" description="Enable microphone input for voice dictation">
+          <Section title="Voz">
+            <SettingRow label="Entrada por voz" description="Habilitar ditado pelo microfone">
               <button
                 onClick={() => { updateSettings({ speechEnabled: !settings.speechEnabled }); showSaved(); }}
                 className="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
@@ -712,7 +393,7 @@ export function SettingsPage() {
                 />
               </button>
             </SettingRow>
-            <SettingRow label="Text-to-Speech" description="Show a read-aloud button on assistant replies">
+            <SettingRow label="Leitura em voz alta" description="Exibir botão de leitura das respostas">
               <button
                 onClick={() => { updateSettings({ voiceOutputEnabled: !settings.voiceOutputEnabled }); showSaved(); }}
                 className="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
@@ -729,7 +410,7 @@ export function SettingsPage() {
                 />
               </button>
             </SettingRow>
-            <SettingRow label="Speak replies automatically" description="Read every assistant reply aloud as soon as it finishes">
+            <SettingRow label="Ler respostas automaticamente" description="Ler cada resposta ao concluir">
               <button
                 onClick={() => { updateSettings({ voiceAutoplay: !settings.voiceAutoplay }); showSaved(); }}
                 disabled={!settings.voiceOutputEnabled}
@@ -749,7 +430,7 @@ export function SettingsPage() {
                 />
               </button>
             </SettingRow>
-            <SettingRow label="Voice" description="Backend and voice used for spoken replies">
+            <SettingRow label="Voz de saída" description="Motor e voz utilizados para leitura">
               <div className="flex items-center gap-2">
                 <span
                   className="w-2 h-2 rounded-full"
@@ -758,13 +439,13 @@ export function SettingsPage() {
                   }}
                 />
                 <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                  {ttsBackend === null ? 'Checking...'
+                  {ttsBackend === null ? 'Consultando...'
                     : ttsBackend.available ? `${ttsBackend.backend}${ttsBackend.voice_id ? ` / ${ttsBackend.voice_id}` : ''}`
-                    : 'Not configured'}
+                    : 'Não configurado'}
                 </span>
               </div>
             </SettingRow>
-            <SettingRow label="Backend status" description="Requires Whisper, Deepgram, or another speech backend">
+            <SettingRow label="Estado da transcrição" description="Requer um motor de transcrição configurado">
               <div className="flex items-center gap-2">
                 <span
                   className="w-2 h-2 rounded-full"
@@ -775,23 +456,23 @@ export function SettingsPage() {
                   }}
                 />
                 <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                  {speechBackendAvailable === null ? 'Checking...'
-                    : speechBackendAvailable ? 'Available'
-                    : 'Not configured'}
+                  {speechBackendAvailable === null ? 'Consultando...'
+                    : speechBackendAvailable ? 'Disponível'
+                    : 'Não configurado'}
                 </span>
               </div>
             </SettingRow>
             {!speechBackendAvailable && speechBackendAvailable !== null && (
               <div className="text-xs mt-2 px-1" style={{ color: 'var(--color-text-tertiary)' }}>
-                Set up a speech backend to use voice input.
-                See the <a href="https://open-jarvis.github.io/OpenJarvis/user-guide/tools/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>documentation</a> for details.
+                Configure um motor de transcrição para usar a entrada por voz.
+                Consulte a <a href="https://open-jarvis.github.io/OpenJarvis/user-guide/tools/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>documentação original</a> para detalhes.
               </div>
             )}
           </Section>
 
           {/* Data */}
-          <Section title="Data">
-            <SettingRow label="Conversations" description={`${conversations.length} stored locally`}>
+          <Section title="Dados locais">
+            <SettingRow label="Conversas" description={`${conversations.length} armazenadas localmente`}>
               <div className="flex gap-2">
                 <button
                   onClick={handleExport}
@@ -800,7 +481,7 @@ export function SettingsPage() {
                   onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
                   onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--color-bg-secondary)')}
                 >
-                  <Download size={12} /> Export
+                  <Download size={12} /> Exportar
                 </button>
                 <button
                   onClick={handleImport}
@@ -809,11 +490,11 @@ export function SettingsPage() {
                   onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
                   onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--color-bg-secondary)')}
                 >
-                  <Upload size={12} /> Import
+                  <Upload size={12} /> Importar
                 </button>
               </div>
             </SettingRow>
-            <SettingRow label="Clear all data" description="Permanently delete all conversations">
+            <SettingRow label="Excluir histórico" description="Excluir permanentemente todas as conversas locais">
               <button
                 onClick={handleClear}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
@@ -825,7 +506,7 @@ export function SettingsPage() {
                 onMouseEnter={(e) => { if (!confirmClear) e.currentTarget.style.background = 'rgba(220,38,38,0.1)'; }}
                 onMouseLeave={(e) => { if (!confirmClear) e.currentTarget.style.background = 'transparent'; }}
               >
-                <Trash2 size={12} /> {confirmClear ? 'Click again to confirm' : 'Clear'}
+                <Trash2 size={12} /> {confirmClear ? 'Clique novamente para confirmar' : 'Excluir'}
               </button>
             </SettingRow>
           </Section>
@@ -835,13 +516,13 @@ export function SettingsPage() {
           </Section>
 
           {/* About */}
-          <Section title="About">
+          <Section title="Sobre">
             <div className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               <p className="mb-2">
-                <span className="font-semibold" style={{ color: 'var(--color-text)' }}>OpenJarvis</span> — Programming abstractions for on-device AI.
+                <span className="font-semibold" style={{ color: 'var(--color-text)' }}>Kaizen</span> · Consult Services, baseado no OpenJarvis.
               </p>
               <p className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
-                Part of Intelligence Per Watt, a research initiative at Stanford SAIL.
+                Projeto original vinculado à iniciativa Intelligence Per Watt de Stanford SAIL.
               </p>
               <div className="flex gap-3 mt-3 text-xs">
                 <a
@@ -850,7 +531,7 @@ export function SettingsPage() {
                   rel="noopener noreferrer"
                   style={{ color: 'var(--color-accent)' }}
                 >
-                  Project site
+                  Site do projeto original
                 </a>
                 <a
                   href="https://open-jarvis.github.io/OpenJarvis/"
@@ -858,7 +539,7 @@ export function SettingsPage() {
                   rel="noopener noreferrer"
                   style={{ color: 'var(--color-accent)' }}
                 >
-                  Documentation
+                  Documentação
                 </a>
               </div>
             </div>

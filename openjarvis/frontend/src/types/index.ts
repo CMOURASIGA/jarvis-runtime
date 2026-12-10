@@ -135,6 +135,9 @@ export interface ChatMessage {
 }
 
 export interface Conversation {
+  folder?: string;
+  pinned?: boolean;
+  archived?: boolean;
   id: string;
   title: string;
   createdAt: number;
