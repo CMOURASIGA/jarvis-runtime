@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ConversationList } from './ConversationList';
 import { useAppStore } from '../../lib/store';
+import { KAIZEN_SECTIONS, KAIZEN_GROUPS, modelDisplayName } from '../../lib/kaizen-navigation';
 
 export function Sidebar() {
   const navigate = useNavigate();
@@ -42,25 +43,20 @@ export function Sidebar() {
   const nextTheme = settings.theme === 'light' ? 'dark' : settings.theme === 'dark' ? 'system' : 'light';
 
   const messages = useAppStore((s) => s.messages);
+  const closeOnMobile = () => { if (window.matchMedia('(max-width: 767px)').matches) useAppStore.getState().setSidebarOpen(false); };
+  const go = (path:string) => { navigate(path); closeOnMobile(); };
   const handleNewChat = () => {
     // Don't create a new chat if the current one is empty
     if (messages.length === 0) {
-      navigate('/');
+      go('/');
       return;
     }
     createConversation(selectedModel);
-    navigate('/');
+    go('/');
   };
 
-  const navItems = [
-    { path: '/', icon: MessageSquare, label: 'Chat' },
-    { path: '/dashboard', icon: BarChart3, label: 'Painel técnico' },
-    { path: '/data-sources', icon: Database, label: 'Fontes de dados' },
-    { path: '/agents', icon: Bot, label: 'Agentes' },
-    { path: '/logs', icon: ScrollText, label: 'Logs' },
-    { path: '/settings', icon: Settings, label: 'Configurações' },
-    { path: '/get-started', icon: Rocket, label: 'Primeiros passos' },
-  ];
+  const icons = {'/':MessageSquare,'/dashboard':BarChart3,'/data-sources':Database,'/agents':Bot,'/logs':ScrollText,'/settings':Settings,'/get-started':Rocket};
+
 
   return (
     <>
@@ -68,6 +64,8 @@ export function Sidebar() {
       {!sidebarOpen && (
         <button
           onClick={toggleSidebar}
+          aria-label="Abrir menu lateral"
+          aria-expanded={false}
           className="fixed top-3 left-3 z-30 p-2 rounded-lg transition-colors cursor-pointer"
           style={{ color: 'var(--color-text-secondary)', background: 'var(--color-bg-secondary)' }}
           onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
@@ -90,11 +88,13 @@ export function Sidebar() {
           borderRight: sidebarOpen ? '1px solid var(--color-border)' : 'none',
         }}
       >
-        <div className="flex flex-col h-full w-[260px]">
+        <div className="flex flex-col h-full w-[260px] min-h-0 overflow-y-auto">
           {/* Header */}
           <div className="flex items-center justify-between px-3 pt-3 pb-2">
             <button
               onClick={toggleSidebar}
+              aria-label="Fechar menu lateral"
+              aria-expanded={true}
               className="p-2 rounded-lg transition-colors cursor-pointer"
               style={{ color: 'var(--color-text-secondary)' }}
               onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
@@ -109,7 +109,7 @@ export function Sidebar() {
                 style={{ color: 'var(--color-text-secondary)' }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
                 onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                title={`Theme: ${settings.theme} (click for ${nextTheme})`}
+                title="Alternar tema" aria-label="Alternar tema"
               >
                 <ThemeIcon size={16} />
               </button>
@@ -119,7 +119,7 @@ export function Sidebar() {
                 style={{ color: 'var(--color-text-secondary)' }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
                 onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                title="New chat"
+                title="Nova conversa" aria-label="Nova conversa"
               >
                 <Plus size={18} />
               </button>
@@ -149,12 +149,12 @@ export function Sidebar() {
                 style={{ color: deepResearch ? 'var(--color-accent)' : 'var(--color-text)' }}
               >
                 {deepResearch
-                  ? 'Deep Research'
-                  : selectedModel || serverInfo?.model || 'Select model'}
+                  ? 'Pesquisa aprofundada'
+                  : modelDisplayName(selectedModel || serverInfo?.model || 'Selecionar modelo')}
               </span>
               {modelLoading && (
                 <span className="text-[10px] block text-left" style={{ color: 'var(--color-accent)' }}>
-                  Loading model...
+                  Carregando modelo...
                 </span>
               )}
             </div>
@@ -163,7 +163,7 @@ export function Sidebar() {
                 className="text-[10px] px-1.5 py-0.5 rounded font-mono"
                 style={{ background: 'var(--color-bg-tertiary)', color: 'var(--color-text-tertiary)' }}
               >
-                ⌘K
+                Ctrl+K
               </kbd>
             )}
           </button>
@@ -177,7 +177,7 @@ export function Sidebar() {
               <Search size={14} style={{ color: 'var(--color-text-tertiary)' }} />
               <input
                 type="text"
-                placeholder="Buscar conversas..."
+                placeholder="Buscar conversas..." aria-label="Buscar conversas pelo título"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="flex-1 bg-transparent outline-none text-sm"
@@ -187,18 +187,22 @@ export function Sidebar() {
           </div>
 
           {/* Conversation list */}
-          <div className="flex-1 overflow-y-auto px-2">
-            <ConversationList searchQuery={searchQuery} />
+          <div className="flex-1 min-h-[72px] overflow-y-auto px-2">
+            <div className="px-3 pt-1 text-[10px] uppercase tracking-wide" style={{color:'var(--color-text-tertiary)'}}>Histórico de conversas</div>
+            <ConversationList searchQuery={searchQuery} onSelect={closeOnMobile} />
           </div>
 
           {/* Bottom nav */}
-          <nav className="px-2 pb-3 pt-2 flex flex-col gap-0.5" style={{ borderTop: '1px solid var(--color-border)' }}>
-            {navItems.map((item) => {
+          <nav aria-label="Menu principal do Kaizen" className="px-2 pb-3 pt-2 flex flex-col gap-0.5 shrink-0" style={{ borderTop: '1px solid var(--color-border)' }}>
+            {KAIZEN_GROUPS.map(group => <div key={group} className="mb-1"><div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide" style={{color:'var(--color-text-tertiary)'}}>{group}</div>{KAIZEN_SECTIONS.filter(item=>item.group===group).map((item) => {
+              const ItemIcon=icons[item.path];
               const isActive = location.pathname === item.path;
               return (
                 <button
                   key={item.path}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => go(item.path)}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={`${item.description} ${item.status}.`}
                   className="relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors w-full text-left cursor-pointer"
                   style={{
                     background: isActive ? 'var(--color-accent-subtle)' : 'transparent',
@@ -222,11 +226,11 @@ export function Sidebar() {
                       }}
                     />
                   )}
-                  <item.icon size={16} style={isActive ? { color: 'var(--color-accent)' } : undefined} />
+                  <ItemIcon size={16} style={isActive ? { color: 'var(--color-accent)' } : undefined} />
                   {item.label}
                 </button>
               );
-            })}
+            })}</div>)}
           </nav>
         </div>
       </aside>

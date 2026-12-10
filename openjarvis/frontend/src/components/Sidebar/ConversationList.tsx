@@ -1,24 +1,26 @@
 import { Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useAppStore } from '../../lib/store';
+import { matchesConversation } from '../../lib/kaizen-navigation';
 
 interface Props {
   searchQuery: string;
+  onSelect?: () => void;
 }
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
   const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return 'Agora';
+  if (minutes < 60) return `Há ${minutes} min`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `Há ${hours} h`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(timestamp).toLocaleDateString();
+  if (days < 7) return `Há ${days} d`;
+  return new Date(timestamp).toLocaleDateString('pt-BR');
 }
 
-export function ConversationList({ searchQuery }: Props) {
+export function ConversationList({ searchQuery, onSelect }: Props) {
   const navigate = useNavigate();
   const conversations = useAppStore((s) => s.conversations);
   const activeId = useAppStore((s) => s.activeId);
@@ -30,14 +32,14 @@ export function ConversationList({ searchQuery }: Props) {
 
   const filtered = searchQuery
     ? conversations.filter((c) =>
-        c.title.toLowerCase().includes(searchQuery.toLowerCase()),
+        matchesConversation(c.title, searchQuery),
       )
     : conversations;
 
   if (filtered.length === 0) {
     return (
       <div className="px-3 py-8 text-center text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
-        {searchQuery ? 'No matching chats' : 'No conversations yet'}
+        {searchQuery ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
       </div>
     );
   }
@@ -65,6 +67,7 @@ export function ConversationList({ searchQuery }: Props) {
               onClick={() => {
                 selectConversation(conv.id);
                 navigate('/');
+                onSelect?.();
               }}
               className="flex-1 text-left px-3 py-2 min-w-0 cursor-pointer"
             >
@@ -84,19 +87,20 @@ export function ConversationList({ searchQuery }: Props) {
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                deleteConversation(conv.id);
+                if (!isStreaming && window.confirm('Excluir esta conversa do histórico local? Esta ação não pode ser desfeita.')) deleteConversation(conv.id);
               }}
               disabled={isStreaming}
-              className="p-1.5 mr-1 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
+              className="p-1.5 mr-1 rounded opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
               style={{ color: 'var(--color-text-tertiary)' }}
               onMouseEnter={(e) => {
                 if (!isStreaming) e.currentTarget.style.color = 'var(--color-error)';
               }}
               onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--color-text-tertiary)')}
+              aria-label="Excluir conversa"
               title={
                 isStreaming
-                  ? 'Stop generating before deleting this conversation'
-                  : 'Delete conversation'
+                  ? 'Interrompa a geração antes de excluir esta conversa'
+                  : 'Excluir conversa'
               }
             >
               <Trash2 size={14} />
