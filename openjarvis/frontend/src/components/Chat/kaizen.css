@@ -24,3 +24,9 @@
 @container (max-width:440px){.kaizen-top{grid-template-columns:1fr;gap:4px;min-height:82px;padding:6px 10px}.kaizen-top .kaizen-brand{grid-column:1;grid-row:1}.kaizen-top-actions{grid-column:1;grid-row:2;justify-content:flex-end;min-width:0;gap:6px}}
 
 .kaizen-top .kaizen-approval-dropdown{max-width:calc(100cqw - 64px)}
+
+.kaizen-conversation-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:5px 16px 9px;border-bottom:1px solid var(--color-border)}
+.kaizen-conversation-title{flex:1 1 130px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--color-text-secondary)}
+.kaizen-conversation-actions{margin:8px 16px;max-height:42vh;overflow:auto;align-self:stretch}
+.kaizen-top-actions{min-width:0;flex-wrap:wrap}
+@container (max-width:600px){.kaizen-top{grid-template-columns:1fr;min-height:82px}.kaizen-top .kaizen-brand{grid-column:1;grid-row:1}.kaizen-top-actions{grid-column:1;grid-row:2;justify-content:flex-end}.kaizen-conversation-title{order:3;flex-basis:100%}}

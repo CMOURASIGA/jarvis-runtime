@@ -65,7 +65,7 @@ export function Sidebar() {
           onClick={toggleSidebar}
           aria-label="Abrir menu lateral"
           aria-expanded={false}
-          className="fixed top-3 left-3 z-30 p-2 rounded-lg transition-colors cursor-pointer"
+          className="fixed top-3 left-3 z-40 p-2 rounded-lg transition-colors cursor-pointer"
           style={{ color: 'var(--color-text-secondary)', background: 'var(--color-bg-secondary)' }}
           onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg-tertiary)')}
           onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--color-bg-secondary)')}
@@ -186,7 +186,7 @@ export function Sidebar() {
           </div>
 
           {/* Conversation list */}
-          <div className="flex-1 min-h-[72px] overflow-y-auto px-2">
+          <div className="flex-1 min-h-[160px] overflow-y-auto px-2">
             <div className="px-3 pt-1 text-[10px] uppercase tracking-wide" style={{color:'var(--color-text-tertiary)'}}>Histórico de conversas</div>
             <ConversationList searchQuery={searchQuery} onSelect={closeOnMobile} />
           </div>

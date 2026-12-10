@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { MessageBubble } from './MessageBubble';
 import { InputArea } from './InputArea';
+import { ConversationActions } from '../Sidebar/ConversationActions';
 import { ApprovalBell } from '../ApprovalBell';
 import { StreamingDots } from './StreamingDots';
 import { useAppStore } from '../../lib/store';
@@ -22,6 +23,11 @@ function getGreeting(): string {
 
 export function ChatArea() {
   const activeId = useAppStore((s) => s.activeId);
+  const conversation=useAppStore(s=>s.conversations.find(c=>c.id===s.activeId));
+  const sidebarOpen=useAppStore(s=>s.sidebarOpen);
+  const setSidebarOpen=useAppStore(s=>s.setSidebarOpen);
+  const [manage,setManage]=useState(false);
+  useEffect(()=>setManage(false),[activeId]);
   const messages = useAppStore((s) => s.messages);
   const streamState = useAppStore((s) => s.streamState);
   const systemPanelOpen = useAppStore((s) => s.systemPanelOpen);
@@ -185,6 +191,12 @@ export function ChatArea() {
         </button>
         </div>
       </div>
+
+      <div className="kaizen-conversation-bar shrink-0">
+        <button type="button" className="kaizen-control" onClick={()=>setSidebarOpen(!sidebarOpen)} aria-expanded={sidebarOpen}>{sidebarOpen?'Fechar conversas':'Abrir conversas'}</button>
+        {conversation&&<><span className="kaizen-conversation-title" title={conversation.title}>{conversation.title==='New chat'?'Nova conversa':conversation.title}</span><button type="button" className="kaizen-control" aria-expanded={manage} onClick={()=>setManage(v=>!v)}>{manage?'Fechar opções':'Gerenciar conversa'}</button></>}
+      </div>
+      {manage&&conversation&&<div className="kaizen-conversation-actions shrink-0"><ConversationActions key={conversation.id} conversation={conversation} locked={streamState.isStreaming} onDone={()=>setManage(false)}/></div>}
 
       {/* Data sources banner */}
       {!isEmpty && hasConnectedSources === false && !bannerDismissed && (
