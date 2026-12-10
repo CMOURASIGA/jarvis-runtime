@@ -110,7 +110,7 @@ def public_snapshot(scope, query):
     path = _path(scope)
     with _cross_process_lock(path.with_suffix(".lock")):
         rows = [r for r in _load(path) if r["classification"]=="public"]
-        hits = _retrieve(rows,query)[:3]
+        hits = _retrieve(rows,query)[:2]
         versions = {r["id"]:r["revision"] for r in rows}
         for hit in hits:
             hit["revision"] = versions[hit["id"]]

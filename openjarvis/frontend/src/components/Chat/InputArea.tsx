@@ -600,7 +600,7 @@ export function InputArea() {
   return (
     <div data-kaizen-speech={speechState} className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
-        {!memoryDraft&&<button type="button" className="kaizen-control self-start" disabled={streamState.isStreaming} onClick={()=>setMemoryDraft({scope:'personal',mode:'lookup',text:''})}>Consultar ou salvar na memória</button>}
+        {!memoryDraft&&<button type="button" className="kaizen-control self-start" disabled={streamState.isStreaming} onClick={()=>{setMemoryDraft({scope:'personal',mode:'lookup',text:input.trim()});setInput('');}}>Consultar ou salvar na memória</button>}
         {memoryDraft&&<MemoryChatPanel draft={memoryDraft} onClose={()=>setMemoryDraft(null)}/>}
         {remote && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>Cloudflare · somente conteúdo público</span><label><input type="checkbox" checked={includePublicContext} onChange={e=>setIncludePublicContext(e.target.checked)} disabled={streamState.isStreaming}/> Incluir contexto público anterior</label><label><input type="checkbox" checked={publicResearch} onChange={e=>setPublicResearch(e.target.checked)} disabled={streamState.isStreaming}/> Pesquisar na web (You.com)</label></div>}
         {!remote && <div className="flex items-center gap-2">
