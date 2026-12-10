@@ -1,4 +1,6 @@
-"""Windows current-user DPAPI vault. No plaintext file or non-Windows fallback."""
+"""Windows current-user DPAPI vault. No plaintext file or non-Windows fallback.
+Only for loopback personal installations; not a remote authentication mechanism.
+"""
 import ctypes
 from ctypes import wintypes
 import json
