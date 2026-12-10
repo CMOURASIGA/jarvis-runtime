@@ -9,6 +9,7 @@ import { stripThinkTags } from '../../lib/message-text';
 import { PanelRightOpen, PanelRightClose, Database, X } from 'lucide-react';
 import './kaizen.css';
 import { listConnectors } from '../../lib/connectors-api';
+import { apiFetch } from '../../lib/api';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -137,7 +138,28 @@ export function ChatArea() {
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const speechEnabled = useAppStore((s) => s.settings.speechEnabled);
   const updateSettings = useAppStore((s) => s.updateSettings);
-  const status = ttsState === 'speaking' ? 'Falando' : ttsState === 'loading' || isCurrentChatStreaming ? 'Processando' : selectedModel ? 'Pronto para conversar' : 'Selecione um modelo';
+  const [capacity, setCapacity] = useState<{available_gib:number; profile_enabled:boolean; requirements:Record<string,number>} | null>(null);
+  const [capacityState, setCapacityState] = useState<'checking'|'ready'|'unavailable'>('checking');
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await apiFetch('/v1/kaizen/capacity', { signal: controller.signal });
+        if (!response.ok) throw new Error('Capacity unavailable');
+        const data = await response.json();
+        if (active) { setCapacity(data); setCapacityState('ready'); }
+      } catch { if (active) { setCapacity(null); setCapacityState('unavailable'); } }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => { active = false; controller.abort(); clearInterval(timer); };
+  }, [selectedModel]);
+  const required = capacity?.requirements[selectedModel];
+  const blocked = capacity?.profile_enabled && selectedModel && (required == null || capacity.available_gib < required);
+  const capacityNotice = blocked ? (required == null ? 'Modelo ainda não homologado para o perfil local.' : 'RAM disponível: ' + capacity!.available_gib.toFixed(2) + ' GiB. Mínimo provisório: ' + required + ' GiB. Libere memória ou escolha outro modelo compatível.') : null;
+  const idleStatus = !selectedModel ? 'Selecione um modelo' : capacityState === 'checking' ? 'Verificando capacidade' : capacityState === 'unavailable' ? 'Capacidade não confirmada' : blocked ? 'Modelo indisponível' : 'Capacidade preliminar disponível';
+  const status = ttsState === 'speaking' ? 'Falando' : ttsState === 'loading' || isCurrentChatStreaming ? 'Processando' : idleStatus;
   const orbState = ttsState === 'speaking' ? 'speaking' : isCurrentChatStreaming || ttsState === 'loading' ? 'thinking' : 'idle';
 
   return (
@@ -195,7 +217,7 @@ export function ChatArea() {
             <div className="kaizen-orb" aria-hidden="true"><i/><i/><i/><span className="kaizen-core"><svg viewBox="0 0 100 48"><path d="M2 24H19L26 14L34 35L43 5L51 43L59 10L67 31L75 18L82 24H98" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg></span></div>
             <span className="kaizen-status" role="status">{status}</span>
             <h2>{getGreeting()}.</h2>
-            <p>Como posso ajudar?</p>
+            <p>{capacityNotice || 'Como posso ajudar?'}</p>
             <div className="kaizen-options">
               <button type="button" className="kaizen-control" onClick={() => updateSettings({ speechEnabled: !speechEnabled })} aria-pressed={speechEnabled}>{speechEnabled ? 'Microfone ativado' : 'Ativar microfone'}</button>
               <button type="button" className="kaizen-control" onClick={() => updateSettings({ voiceOutputEnabled: !voiceOutputEnabled, voiceAutoplay: !voiceOutputEnabled })} aria-pressed={voiceOutputEnabled}>{voiceOutputEnabled ? 'Voz ativada' : 'Ativar voz'}</button>
@@ -204,6 +226,7 @@ export function ChatArea() {
         ) : (
           <div className="max-w-[var(--chat-max-width)] mx-auto px-4 py-6">
             <div className="kaizen-live"><div className="kaizen-orb kaizen-orb-mini" aria-hidden="true"><i/><i/><i/><span className="kaizen-core"/></div><span role="status">{status}</span></div>
+            {capacityNotice && <p role="status" className="text-xs px-3 py-2 mb-3 rounded-lg" style={{color:"var(--color-text-secondary)",border:"1px solid var(--color-border)"}}>{capacityNotice}</p>}
             {messages.map((msg, i) => {
               const isLastAssistant =
                 i === messages.length - 1 && msg.role === 'assistant';

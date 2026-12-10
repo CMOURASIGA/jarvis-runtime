@@ -10,6 +10,22 @@ export interface ChatRequest {
   max_tokens?: number;
 }
 
+export async function chatFailure(response: Response): Promise<string> {
+  try {
+    const body = await response.json();
+    const detail = body?.detail;
+    if (response.status === 503 && detail?.code === 'KAIZEN_CAPACITY') {
+      return typeof detail.message === 'string' ? detail.message : 'Modelo indisponível por falta de recursos.';
+    }
+    if (response.status === 503 && typeof detail === 'string' && detail.startsWith('Kaizen:')) {
+      return detail;
+    }
+  } catch { /* non-JSON response */ }
+  if (response.status === 503) return 'Servidor de IA indisponível (503). Verifique a conexão e a capacidade no painel Sistema.';
+  if (response.status === 401 || response.status === 403) return 'Acesso não autorizado. Verifique as configurações de conexão.';
+  return 'Não foi possível processar a solicitação (HTTP ' + response.status + ').';
+}
+
 export async function* streamChat(
   request: ChatRequest,
   signal?: AbortSignal,
@@ -23,7 +39,7 @@ export async function* streamChat(
   });
 
   if (!response.ok) {
-    throw new Error(`Chat request failed: ${response.status}`);
+    throw new Error(await chatFailure(response));
   }
 
   const reader = response.body!.getReader();

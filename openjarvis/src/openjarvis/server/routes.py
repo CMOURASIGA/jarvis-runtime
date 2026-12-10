@@ -168,13 +168,20 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
     engine = request.app.state.engine
     agent = getattr(request.app.state, "agent", None)
     model = request_body.model
-    from openjarvis.core.kaizen_capacity import enabled as kaizen_local, check
+    from openjarvis.core.kaizen_capacity import enabled as kaizen_local, check, REQUIREMENTS
     if kaizen_local():
         import psutil
+        available = psutil.virtual_memory().available
         try:
-            check(model, psutil.virtual_memory().available)
+            check(model, available)
         except RuntimeError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            required = REQUIREMENTS.get(model)
+            message = str(exc)
+            if required is not None:
+                message = (f"Memória insuficiente para {model}. Disponível: {available / 2**30:.2f} GiB; "
+                           f"mínimo provisório: {required:g} GiB. Libere memória ou selecione um modelo compatível. "
+                           "Nenhuma API externa foi acionada por esta solicitação.")
+            raise HTTPException(status_code=503, detail={"code": "KAIZEN_CAPACITY", "message": message}) from exc
     use_server_agent = (
         agent is not None
         and not request_body.tools
