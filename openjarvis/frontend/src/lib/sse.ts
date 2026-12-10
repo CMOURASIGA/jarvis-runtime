@@ -1,5 +1,6 @@
 import type { ResearchEvent, SSEEvent } from '../types';
-import { getBase, authHeaders } from './api';
+import { getBase, authHeaders, apiFetch } from './api';
+import { isCloudflareModel } from './kaizen-cloudflare';
 import { timeZoneHeaders } from './timezone';
 
 export interface ChatRequest {
@@ -8,13 +9,14 @@ export interface ChatRequest {
   stream: true;
   temperature?: number;
   max_tokens?: number;
+  public_consent?: boolean;
 }
 
 export async function chatFailure(response: Response): Promise<string> {
   try {
     const body = await response.json();
     const detail = body?.detail;
-    if (response.status === 503 && detail?.code === 'KAIZEN_CAPACITY') {
+    if (detail?.code === 'KAIZEN_CLOUDFLARE' || (response.status === 503 && detail?.code === 'KAIZEN_CAPACITY')) {
       return typeof detail.message === 'string' ? detail.message : 'Modelo indisponível por falta de recursos.';
     }
     if (response.status === 503 && typeof detail === 'string' && detail.startsWith('Kaizen:')) {
@@ -30,6 +32,18 @@ export async function* streamChat(
   request: ChatRequest,
   signal?: AbortSignal,
 ): AsyncGenerator<SSEEvent> {
+  if (isCloudflareModel(request.model)) {
+    if (request.public_consent !== true) throw new Error('Envio público não autorizado.');
+    const prompt = [...request.messages].reverse().find(m => m.role === 'user')?.content;
+    const res = await apiFetch('/v1/kaizen/cloudflare/chat', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({prompt, public_consent:true}), signal,
+    });
+    if (!res.ok) throw new Error(await chatFailure(res));
+    const data = await res.json();
+    yield {data: JSON.stringify({choices:[{delta:{content:data.content},finish_reason:'stop'}], usage:data.usage, telemetry:{engine:'cloudflare'}})};
+    return;
+  }
   const base = getBase();
   const response = await fetch(`${base}/v1/chat/completions`, {
     method: 'POST',

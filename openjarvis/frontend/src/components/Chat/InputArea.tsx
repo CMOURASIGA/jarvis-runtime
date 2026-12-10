@@ -3,6 +3,7 @@ import { Send, Square, Paperclip, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore, generateId } from '../../lib/store';
 import { streamChat, streamResearch } from '../../lib/sse';
+import { isCloudflareModel } from '../../lib/kaizen-cloudflare';
 import { fetchSavings } from '../../lib/api';
 import { listConnectors, getSyncStatus } from '../../lib/connectors-api';
 import { serializeToolCallArguments } from '../../lib/tool-call';
@@ -101,7 +102,9 @@ export function InputArea() {
   const modelLoading = useAppStore((s) => s.modelLoading);
   const deepResearch = useAppStore((s) => s.deepResearch);
   const setDeepResearch = useAppStore((s) => s.setDeepResearch);
-  const corpusSync = useResearchCorpusSync(deepResearch);
+  const remote = isCloudflareModel(selectedModel);
+  const corpusSync = useResearchCorpusSync(deepResearch && !remote);
+  useEffect(() => { if (remote && deepResearch) setDeepResearch(false); }, [remote, deepResearch, setDeepResearch]);
   const isCurrentChatStreaming = streamState.isStreaming && streamState.conversationId === activeId;
 
   const {
@@ -180,6 +183,11 @@ export function InputArea() {
       return;
     }
 
+    if (isCloudflareModel(selectedModel)) {
+      if (deepResearch) { toast.error('Pesquisa e agentes indisponíveis no piloto remoto.'); return; }
+      if (content.length > 4000) { toast.error('Limite de 4.000 caracteres para pergunta pública.'); return; }
+      if (!window.confirm('Enviar somente esta pergunta à Cloudflare? Confirme que não contém dados pessoais, empresariais confidenciais ou segredos. Histórico, memória e documentos não serão enviados.')) return;
+    }
     setInput('');
 
     let convId = activeId;
@@ -378,7 +386,7 @@ export function InputArea() {
         }
       } else {
       for await (const sseEvent of streamChat(
-        { model: selectedModel, messages: apiMessages, stream: true, temperature, max_tokens: maxTokens },
+        { model: selectedModel, messages: apiMessages, stream: true, temperature, max_tokens: maxTokens, public_consent: isCloudflareModel(selectedModel) ? true : undefined },
         controller.signal,
       )) {
         const eventName = sseEvent.event;
@@ -556,12 +564,13 @@ export function InputArea() {
   return (
     <div data-kaizen-speech={speechState} className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
+        {remote && <p className="text-xs" role="status">Cloudflare · somente perguntas públicas. Sem histórico, memória, ferramentas ou pesquisa web neste piloto.</p>}
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setDeepResearch(!deepResearch)}
-            disabled={streamState.isStreaming}
-            aria-pressed={deepResearch}
+            disabled={streamState.isStreaming || remote}
+            aria-pressed={deepResearch && !remote}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50"
             style={{
               background: deepResearch ? 'var(--color-accent-subtle)' : 'transparent',

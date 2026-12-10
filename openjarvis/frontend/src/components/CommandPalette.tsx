@@ -265,7 +265,7 @@ export function CommandPalette() {
   };
 
   const TAB_LABELS: Record<Tab, string> = {
-    installed: `Instalados (${models.length})`,
+    installed: `Disponíveis (${models.length})`,
     catalogue: 'Download',
     cloud: 'Provedores / API',
   };
@@ -374,14 +374,14 @@ export function CommandPalette() {
                       className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
                       style={{ background: 'none', border: 'none', padding: 0 }}
                     >
-                      {model.owned_by === 'litellm' ? (
+                      {(model.owned_by === 'litellm' || model.owned_by === 'kaizen-cloudflare') ? (
                         <Cloud size={16} style={{ color: isActive ? 'var(--color-accent)' : 'var(--color-text-tertiary)' }} />
                       ) : (
                         <Cpu size={16} style={{ color: isActive ? 'var(--color-accent)' : 'var(--color-text-tertiary)' }} />
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="text-sm truncate" style={{ color: isActive ? 'var(--color-accent)' : 'var(--color-text)', fontWeight: isActive ? 500 : 400 }}>
-                          {model.id}
+                          {model.owned_by === 'kaizen-cloudflare' ? 'Gemma 4 · Cloudflare (perguntas públicas)' : model.id}
                         </div>
                       </div>
                       {isActive && (
@@ -390,7 +390,7 @@ export function CommandPalette() {
                         </span>
                       )}
                     </button>
-                    {model.owned_by !== 'litellm' && (
+                    {model.owned_by !== 'litellm' && model.owned_by !== 'kaizen-cloudflare' && (
                       <button
                         onClick={() => handleDelete(model.id)}
                         disabled={isDeleting}

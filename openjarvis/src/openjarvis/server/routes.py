@@ -162,6 +162,30 @@ async def kaizen_capacity():
     return snapshot()
 
 
+@router.get("/v1/kaizen/cloudflare/status")
+async def kaizen_cloudflare_status():
+    from openjarvis.core.kaizen_cloudflare import status
+    return status()
+
+
+@router.post("/v1/kaizen/cloudflare/chat")
+async def kaizen_cloudflare_chat(request: Request):
+    from openjarvis.core.kaizen_cloudflare import ask, CloudflareError
+    # Pilot is intentionally separate from agents, memory and research routes.
+    # Reject cross-origin browser requests; local Vite proxy is allowed.
+    if request.headers.get("origin") not in (None, "http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"):
+        raise HTTPException(status_code=403, detail={"code": "KAIZEN_CLOUDFLARE", "message": "Origem não autorizada."})
+    try:
+        body = await request.json()
+        if not isinstance(body, dict) or set(body) != {"prompt", "public_consent"}:
+            raise CloudflareError(400, "Somente a pergunta pública e o consentimento são permitidos.")
+        return await asyncio.to_thread(ask, body["prompt"], consent=body["public_consent"])
+    except CloudflareError as exc:
+        raise HTTPException(status_code=exc.status, detail={"code": "KAIZEN_CLOUDFLARE", "message": str(exc)}) from None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="JSON inválido.") from None
+
+
 @router.post("/v1/chat/completions")
 async def chat_completions(request_body: ChatCompletionRequest, request: Request):
     """Handle chat completion requests (streaming and non-streaming)."""
@@ -1231,6 +1255,11 @@ async def _handle_stream(
     )
 
 
+def _kaizen_remote_models():
+    from openjarvis.core.kaizen_cloudflare import MODEL, credentials
+    return [ModelObject(id=MODEL, owned_by="kaizen-cloudflare")] if credentials() else []
+
+
 @router.get("/v1/models")
 async def list_models(request: Request) -> ModelListResponse:
     """List selectable engine models for the installed-model picker.
@@ -1282,7 +1311,7 @@ async def list_models(request: Request) -> ModelListResponse:
                 ),
             )
             for mid in model_ids
-        ],
+        ] + _kaizen_remote_models(),
     )
 
 

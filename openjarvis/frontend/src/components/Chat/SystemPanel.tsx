@@ -142,7 +142,8 @@ export function SystemPanel() {
             {capacity && <p className="text-xs">RAM disponível: {capacity.available_gib.toFixed(2)} / {capacity.total_gib.toFixed(2)} GiB · {capacity.profile_enabled ? "Proteção ativa" : "Proteção não ativa"}</p>}
             {models.map(model => <div key={model.id} className="rounded-lg px-3 py-2 flex gap-2 items-center" style={{background:'var(--color-bg-secondary)',border:'1px solid var(--color-border)'}}>
               <HardDrive size={14}/><span className="text-xs break-all flex-1">{model.id}</span>
-              {capacity?.profile_enabled && <span className="text-[10px]">{capacity.requirements[model.id] == null ? "Não homologado" : capacity.available_gib < capacity.requirements[model.id] ? "RAM insuficiente" : "RAM preliminar OK"}</span>}
+              {model.owned_by === 'kaizen-cloudflare' && <span className="text-[10px]">Remoto · público</span>}
+              {model.owned_by !== 'kaizen-cloudflare' && capacity?.profile_enabled && <span className="text-[10px]">{capacity.requirements[model.id] == null ? "Não homologado" : capacity.available_gib < capacity.requirements[model.id] ? "RAM insuficiente" : "RAM preliminar OK"}</span>}
               {model.id === selectedModel && <span className="text-[10px]" style={{color:'var(--color-success)'}}>Selecionado</span>}
             </div>)}
             {models.length === 0 && <p className="text-xs">Nenhum modelo informado pelo servidor.</p>}

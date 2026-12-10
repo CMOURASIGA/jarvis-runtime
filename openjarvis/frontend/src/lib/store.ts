@@ -490,13 +490,13 @@ export const useAppStore = create<AppState>((set, get) => {
         // same list as chat models. Auto-picking models[0] selected the
         // embedder and every chat failed with HTTP 400 "does not support
         // chat". Prefer a real chat model for selection / fallback.
-        const chatModels = models.filter((m) => !isEmbedOnlyModel(m.id));
+        const chatModels = models.filter((m) => !isEmbedOnlyModel(m.id) && m.owned_by !== 'kaizen-cloudflare');
         const preferred =
           (state.settings.defaultModel &&
             chatModels.some((m) => m.id === state.settings.defaultModel) &&
             state.settings.defaultModel) ||
           chatModels[0]?.id ||
-          models.find((m) => !isEmbedOnlyModel(m.id))?.id ||
+          models.find((m) => !isEmbedOnlyModel(m.id) && m.owned_by !== 'kaizen-cloudflare')?.id ||
           '';
 
         const currentIsBad =
