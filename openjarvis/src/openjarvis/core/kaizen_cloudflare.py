@@ -38,7 +38,7 @@ def credentials() -> tuple[str, str] | None:
 
 def status() -> dict[str, Any]:
     keys = credentials()
-    daily = budget.read(keys[0]) if keys else {}
+    daily = {**budget.read(keys[0]), **budget.history(keys[0])} if keys else {}
     return {**daily,"configured": credentials() is not None, "model": MODEL,
             "session_attempts": _attempts, "session_limit": MAX_ATTEMPTS,
             "session_neurons_reported": round(_neurons, 4)}

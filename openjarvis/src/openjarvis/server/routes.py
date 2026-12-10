@@ -204,6 +204,15 @@ async def kaizen_vault_action(action: str, request: Request):
         return JSONResponse({"detail":"Solicitação inválida."},status_code=400,headers={"Cache-Control":"no-store"})
 
 
+@router.get("/v1/kaizen/hardware")
+async def kaizen_hardware(request: Request):
+    from openjarvis.core.kaizen_capacity import hardware_snapshot, enabled
+    if not enabled():
+        raise HTTPException(status_code=403,detail="Diagnóstico restrito ao perfil local.")
+    _kaizen_vault_guard(request)
+    return JSONResponse(await asyncio.to_thread(hardware_snapshot),headers={"Cache-Control":"no-store"})
+
+
 @router.get("/v1/kaizen/cloudflare/status")
 async def kaizen_cloudflare_status():
     from openjarvis.core.kaizen_cloudflare import status

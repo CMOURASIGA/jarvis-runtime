@@ -52,3 +52,14 @@ def reserve(account):
 def settle(account, day, neurons):
     with db() as conn:
         conn.execute("UPDATE daily SET reported=reported+?, reserved=MAX(0,reserved-?) WHERE account=? AND day=?", (neurons,RESERVE,key(account),day))
+
+def history(account):
+    from datetime import timedelta
+    today = datetime.now(timezone.utc).date()
+    start = (today - timedelta(days=29)).isoformat()
+    month = today.replace(day=1).isoformat()
+    with db() as conn:
+        rows = conn.execute("SELECT day, attempts, reported FROM daily WHERE account=? AND day>=? AND day<=? ORDER BY day DESC",(key(account),start,today.isoformat())).fetchall()
+        totals = conn.execute("SELECT COALESCE(SUM(attempts),0),COALESCE(SUM(reported),0) FROM daily WHERE account=? AND day>=? AND day<=?",(key(account),month,today.isoformat())).fetchone()
+    return {"daily_history":[{"day":d,"attempts":a,"neurons":round(n,4)} for d,a,n in rows],
+            "month_utc":month[:7],"month_attempts":totals[0],"month_neurons":round(totals[1],4)}

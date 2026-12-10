@@ -64,3 +64,36 @@ def guarded_stream(fn):
                 async for chunk in stream:
                     yield chunk
     return wrapper
+
+def hardware_snapshot():
+    """Read only server CPU/GPU metadata; never contact network or inspect client."""
+    import platform
+    cpu = platform.processor() or None
+    gpus = []
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                cpu = str(winreg.QueryValueEx(k,"ProcessorNameString")[0]).strip()
+        except OSError:
+            pass
+        try:
+            import ctypes
+            from ctypes import wintypes
+            class DisplayDevice(ctypes.Structure):
+                _fields_=[("cb",wintypes.DWORD),("DeviceName",wintypes.WCHAR*32),("DeviceString",wintypes.WCHAR*128),("StateFlags",wintypes.DWORD),("DeviceID",wintypes.WCHAR*128),("DeviceKey",wintypes.WCHAR*128)]
+            enum = ctypes.WinDLL("user32").EnumDisplayDevicesW
+            enum.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,ctypes.POINTER(DisplayDevice),wintypes.DWORD]
+            enum.restype=wintypes.BOOL
+            for i in range(32):
+                dev=DisplayDevice()
+                dev.cb=ctypes.sizeof(dev)
+                if not enum(None,i,ctypes.byref(dev),0):
+                    break
+                label=dev.DeviceString.strip()
+                if label and label not in gpus:
+                    gpus.append(label)
+        except (OSError,AttributeError):
+            pass
+    return {"cpu_model":cpu,"physical_cores":psutil.cpu_count(logical=False),"logical_cores":psutil.cpu_count(logical=True),
+            "cpu_percent":psutil.cpu_percent(interval=0.15),"display_adapters":gpus}

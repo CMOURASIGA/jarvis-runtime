@@ -192,3 +192,53 @@ def test_camara_fallback_for_each_law():
     rows=primary_candidates("leis complementares da reforma tributária",transport=httpx.MockTransport(page))
     assert len(rows)==2 and all("www2.camara.leg.br" in row[0]["url"] for row in rows)
     assert calls==["www.planalto.gov.br","www2.camara.leg.br"]*2
+
+def test_vault_lifecycle_metadata_only(configured, monkeypatch):
+    monkeypatch.setenv("KAIZEN_CF_VAULT_ENABLED","1")
+    monkeypatch.setattr(cf.vault,"available",lambda:True)
+    rows={}
+    monkeypatch.setattr(cf.vault,"load",lambda:rows.get("keys"))
+    monkeypatch.setattr(cf.vault,"save",lambda a,t:rows.update(keys=(a,t)))
+    monkeypatch.setattr(cf.vault,"remove",lambda:rows.clear())
+    token="synthetic-token-not-real-123"
+    body={"account":"a"*32,"token":token,"free_confirmed":True,"metadata_consent":True}
+    def handler(req):
+        assert req.method=="GET" and req.url.host=="api.cloudflare.com"
+        assert req.url.path.endswith("/ai/models/search")
+        assert req.headers["Authorization"]=="Bearer "+token
+        return httpx.Response(200,json={"success":True,"result":[{"name":cf.MODEL}]})
+    assert cf.credentials() is None # no fallback to environment
+    tr=httpx.MockTransport(handler)
+    with pytest.raises(cf.CloudflareError):
+        cf.manage_vault("save",{**body,"metadata_consent":False},transport=tr)
+    assert not rows
+    result=cf.manage_vault("save",body,transport=tr)
+    assert result["configured"] and token not in str(result) and "account" not in result
+    assert cf.manage_vault("test",{"metadata_consent":True},transport=tr)["metadata_verified"]
+    with pytest.raises(cf.CloudflareError):
+        cf.manage_vault("save",{**body,"token":"different-fictitious-token"},transport=httpx.MockTransport(lambda req:httpx.Response(403)))
+    assert rows["keys"]==("a"*32,token)
+    assert not cf.manage_vault("remove",{"confirm_remove":True})["configured"]
+    assert cf.credentials() is None and cf.budget.read("a"*32)["daily_attempts"]==0
+
+def test_vault_http_guard():
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from openjarvis.server.routes import _kaizen_vault_guard
+    req=SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"),method="POST",headers={"host":"127.0.0.1:8000","x-kaizen-local":"vault-v1","origin":"http://localhost:5173","sec-fetch-site":"same-origin"})
+    _kaizen_vault_guard(req)
+    for key,value in [("origin","https://evil.example"),("host","evil.example:8000"),("sec-fetch-site","cross-site"),("x-kaizen-local","wrong"),("origin",None)]:
+        old=req.headers[key]
+        req.headers[key]=value
+        with pytest.raises(HTTPException) as exc:
+            _kaizen_vault_guard(req)
+        assert exc.value.status_code==403
+        req.headers[key]=old
+
+def test_history_preserves_account_isolation(configured):
+    a="a"*32
+    d=cf.budget.reserve(a)
+    cf.budget.settle(a,d,2.5)
+    row=cf.budget.history(a)
+    assert row["month_neurons"]==2.5 and row["daily_history"][0]["attempts"]==1
+    assert cf.budget.history("b"*32)["daily_history"]==[]
