@@ -154,3 +154,20 @@ def test_search_error_explains_no_cloudflare(configured):
     with pytest.raises(cf.CloudflareError,match="HTTP 429"):
         cf.ask("pesquise notícias",consent=True,research=True,search_consent=True,search_transport=httpx.MockTransport(lambda req:httpx.Response(429)),transport=httpx.MockTransport(lambda req:pytest.fail("model invoked")))
     assert cf.budget.read("a"*32)["daily_neurons_reserved"]==0
+
+def test_official_canonical_redirect_only():
+    from openjarvis.core.kaizen_public_search import get_official_html
+    calls=[]
+    def handler(req):
+        calls.append(str(req.url))
+        if req.url.host=="www.planalto.gov.br":
+            return httpx.Response(301,headers={"location":"https://planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm"})
+        return httpx.Response(200,headers={"content-type":"text/html"},text="<p>Texto oficial</p>")
+    assert "Texto oficial" in get_official_html("https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",transport=httpx.MockTransport(handler))
+    assert len(calls)==2
+    calls.clear()
+    def blocked(req):
+        calls.append(str(req.url))
+        return httpx.Response(302,headers={"location":"http://127.0.0.1/private"})
+    assert not get_official_html("https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm",transport=httpx.MockTransport(blocked))
+    assert len(calls)==1

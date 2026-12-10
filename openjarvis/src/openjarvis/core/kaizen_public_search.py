@@ -88,19 +88,32 @@ def get_official_html(url, transport=None):
         return ""
     try:
         with httpx.Client(timeout=8, follow_redirects=False, trust_env=False, transport=transport) as client:
-            with client.stream("GET", url, headers={"Accept":"text/html","User-Agent":"Kaizen/1.0"}) as response:
-                if response.status_code != 200 or "text/html" not in response.headers.get("content-type","").lower():
-                    return ""
-                chunks, size = [], 0
-                for chunk in response.iter_bytes():
-                    remaining = MAX_PAGE_BYTES-size
-                    if remaining <= 0:
-                        break
-                    chunks.append(chunk[:remaining])
-                    size += min(len(chunk),remaining)
-                    if size >= MAX_PAGE_BYTES:
-                        break
-                return decode_html(b"".join(chunks), response.encoding)
+            for _ in range(3):
+                with client.stream("GET", url, headers={"Accept":"text/html","User-Agent":"Kaizen/1.0"}) as response:
+                    if response.status_code in (301,302,303,307,308):
+                        target = urljoin(url,response.headers.get("location",""))
+                        # Only canonical redirects within the same official domain.
+                        host = urlsplit(url).hostname or ""
+                        target_host = urlsplit(target).hostname or ""
+                        if (not direct_url(target) or
+                            host.removeprefix("www.") != target_host.removeprefix("www.") or
+                            target == url):
+                            return ""
+                        url = target
+                        continue
+                    if response.status_code != 200 or "text/html" not in response.headers.get("content-type","").lower():
+                        return ""
+                    chunks, size = [], 0
+                    for chunk in response.iter_bytes():
+                        remaining = MAX_PAGE_BYTES-size
+                        if remaining <= 0:
+                            break
+                        chunks.append(chunk[:remaining])
+                        size += min(len(chunk),remaining)
+                        if size >= MAX_PAGE_BYTES:
+                            break
+                    return decode_html(b"".join(chunks), response.encoding)
+        return ""
     except (httpx.HTTPError, ValueError, LookupError, UnicodeError):
         return ""
 
