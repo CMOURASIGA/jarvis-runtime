@@ -92,7 +92,7 @@ export function SystemPanel() {
           onClick={toggleSystemPanel}
           className="p-1 rounded-md transition-colors cursor-pointer"
           style={{ color: 'var(--color-text-tertiary)' }}
-          title="Fechar painel"
+          title="Fechar painel" aria-label="Fechar painel Sistema"
         >
           <X size={14} />
         </button>

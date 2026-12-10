@@ -31,7 +31,6 @@ export function Sidebar() {
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const createConversation = useAppStore((s) => s.createConversation);
   const selectedModel = useAppStore((s) => s.selectedModel);
-  const serverInfo = useAppStore((s) => s.serverInfo);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const modelLoading = useAppStore((s) => s.modelLoading);
   const deepResearch = useAppStore((s) => s.deepResearch);
@@ -150,7 +149,7 @@ export function Sidebar() {
               >
                 {deepResearch
                   ? 'Pesquisa aprofundada'
-                  : modelDisplayName(selectedModel || serverInfo?.model || 'Selecionar modelo')}
+                  : modelDisplayName(selectedModel || 'Selecionar modelo')}
               </span>
               {modelLoading && (
                 <span className="text-[10px] block text-left" style={{ color: 'var(--color-accent)' }}>

@@ -14,3 +14,11 @@
 .kaizen-live{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:18px}.kaizen-orb-mini{width:48px}.kaizen-chat[data-orb-state=thinking] .kaizen-orb i,.kaizen-chat[data-orb-state=speaking] .kaizen-orb i,.kaizen-chat:has([data-kaizen-speech=recording]) .kaizen-orb i{animation-duration:3s}.kaizen-chat:has([data-kaizen-speech=recording]) .kaizen-core{box-shadow:0 0 34px #5cf5ab;animation-duration:.7s}
 @keyframes kaizen-spin{to{transform:rotate(360deg)}}@keyframes kaizen-pulse{50%{transform:scale(1.07);opacity:.85}}@media(prefers-reduced-motion:reduce){.kaizen-orb i,.kaizen-core{animation:none!important}}@media(max-width:480px){.kaizen-top{padding-right:4px;gap:4px}.kaizen-brand span{font-size:13px}.kaizen-brand small{font-size:7px}.kaizen-top .kaizen-control{padding:6px}.kaizen-chat textarea{min-width:0}.kaizen-welcome{padding-top:12px;gap:9px}}
 .kaizen-top{isolation:isolate;padding-right:16px}.kaizen-top .kaizen-control{flex-shrink:0;position:relative;z-index:1}.kaizen-chat .prose{overflow-wrap:anywhere}.kaizen-chat .kaizen-live{flex-wrap:wrap}@media(max-width:600px){.kaizen-top{padding-left:8px;padding-right:8px;min-height:64px}.kaizen-brand{position:static;transform:none;margin-right:auto;margin-left:40px}.kaizen-top .kaizen-control{padding:5px 8px}}
+
+/* In-flow controls: avoid fixed-position overlap with the model selector. */
+.kaizen-chat{container-type:inline-size;min-width:0}
+.kaizen-top{display:grid;grid-template-columns:minmax(40px,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:6px 12px;min-height:54px;isolation:auto;z-index:20}
+.kaizen-top .kaizen-brand{grid-column:2;position:static;transform:none;margin:0;min-width:0}
+.kaizen-top-actions{grid-column:3;display:flex;justify-content:flex-end;align-items:center;gap:4px;min-width:max-content}
+.kaizen-top-actions>button{flex-shrink:0}
+@container (max-width:440px){.kaizen-top{grid-template-columns:1fr;gap:4px;min-height:82px;padding:6px 10px}.kaizen-top .kaizen-brand{grid-column:1;grid-row:1}.kaizen-top-actions{grid-column:1;grid-row:2;justify-content:flex-end;min-width:0;gap:6px}}

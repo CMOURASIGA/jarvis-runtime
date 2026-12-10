@@ -13,16 +13,17 @@ const TIER_STYLES: Record<string, { label: string; color: string; bg: string }> 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return 'Agora';
+  if (m < 60) return `Há ${m} min`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return `Há ${h} h`;
+  return `Há ${Math.floor(h / 24)} d`;
 }
 
 export function ApprovalBell() {
   const [approvals, setApprovals] = useState<PendingApproval[]>([]);
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [processing, setProcessing] = useState<Record<string, boolean>>({});
   const containerRef = useRef<HTMLDivElement>(null);
@@ -30,8 +31,9 @@ export function ApprovalBell() {
   const load = useCallback(async () => {
     try {
       setApprovals(await fetchPendingApprovals());
+      setLoaded(true);
     } catch {
-      // backend may not be running yet
+      setLoaded(false);
     }
   }, []);
 
@@ -75,13 +77,14 @@ export function ApprovalBell() {
   const count = approvals.length;
 
   return (
-    <div ref={containerRef} className="fixed top-2 right-12 z-40">
+    <div ref={containerRef} className="relative shrink-0 z-30">
       {/* Bell trigger */}
       <button
         onClick={() => setOpen(o => !o)}
         className="relative p-2 rounded-lg transition-colors cursor-pointer"
-        title="Agent approvals"
-        aria-label="Agent approvals"
+        title="Aprovações de agentes"
+        aria-label="Aprovações de agentes"
+        aria-expanded={open}
         style={{
           color: count > 0 ? 'var(--color-text)' : 'var(--color-text-secondary)',
           background: open
@@ -107,8 +110,8 @@ export function ApprovalBell() {
         <div
           className="absolute right-0 top-full mt-1 rounded-xl shadow-2xl overflow-hidden flex flex-col"
           style={{
-            width: '340px',
-            maxHeight: '500px',
+            width: 'min(340px, calc(100vw - 24px))',
+            maxHeight: 'min(500px, 70vh)',
             background: 'var(--color-bg-secondary)',
             border: '1px solid var(--color-border)',
           }}
@@ -121,7 +124,7 @@ export function ApprovalBell() {
             <div className="flex items-center gap-2">
               <Bell size={13} style={{ color: 'var(--color-accent)' }} />
               <span className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-                Agent Approvals
+                Aprovações de agentes
               </span>
             </div>
             {count > 0 && (
@@ -132,7 +135,7 @@ export function ApprovalBell() {
                   color: 'var(--color-error)',
                 }}
               >
-                {count} pending
+                {count} pendentes
               </span>
             )}
           </div>
@@ -143,7 +146,7 @@ export function ApprovalBell() {
               <div className="flex flex-col items-center justify-center py-12 gap-2">
                 <CheckCircle size={26} style={{ color: 'var(--color-text-secondary)', opacity: 0.35 }} />
                 <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-                  No pending approvals
+                  {loaded ? 'Nenhuma aprovação pendente' : 'Estado das aprovações não confirmado'}
                 </span>
               </div>
             ) : (
@@ -204,7 +207,7 @@ export function ApprovalBell() {
                         }
                       >
                         {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                        {isExpanded ? 'Hide details' : 'View details'}
+                        {isExpanded ? 'Ocultar detalhes' : 'Ver detalhes'}
                       </button>
                     )}
 
@@ -237,7 +240,7 @@ export function ApprovalBell() {
                         }}
                       >
                         <CheckCircle size={12} />
-                        Approve
+                        Aprovar
                       </button>
                       <button
                         onClick={() => handleDeny(action.id)}
@@ -250,7 +253,7 @@ export function ApprovalBell() {
                         }}
                       >
                         <XCircle size={12} />
-                        Deny
+                        Recusar
                       </button>
                     </div>
                   </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet, useNavigate, useLocation } from 'react-router';
 import { ApprovalBell } from './ApprovalBell';
 import { Sidebar } from './Sidebar/Sidebar';
 import { SystemPulse } from './SystemPulse';
@@ -23,12 +23,12 @@ export function Layout() {
   }, []);
 
   const navigate = useNavigate();
+  const isChat = useLocation().pathname === '/';
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden relative" style={{ paddingTop: '3px' }}>
       <div className="hud-backdrop" aria-hidden="true" />
       <SystemPulse apiReachable={apiReachable} />
-      <ApprovalBell />
 
       {/* Health check banner */}
       {apiReachable === false && (
@@ -65,6 +65,7 @@ export function Layout() {
         )}
         <main className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden" style={{ background: 'transparent' }}>
           <div className="flex-1 flex flex-col min-w-0 min-h-0 relative z-[2]">
+            {!isChat && <div className="flex justify-end px-4 py-1 shrink-0 relative z-30"><ApprovalBell /></div>}
             <Outlet />
           </div>
         </main>

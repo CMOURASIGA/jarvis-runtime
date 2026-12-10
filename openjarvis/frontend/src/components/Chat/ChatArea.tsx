@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { MessageBubble } from './MessageBubble';
 import { InputArea } from './InputArea';
+import { ApprovalBell } from '../ApprovalBell';
 import { StreamingDots } from './StreamingDots';
 import { useAppStore } from '../../lib/store';
 import { shouldAutoplayFinishedReply, useTtsStore } from '../../lib/tts';
@@ -167,17 +168,22 @@ export function ChatArea() {
   return (
     <div className="kaizen-chat flex flex-col h-full" data-orb-state={orbState}>
       {/* Toggle bar */}
-      <div className="kaizen-top flex items-center justify-end px-3 py-1.5 shrink-0">
+      <div className="kaizen-top shrink-0">
         <div className="kaizen-brand"><span>KAIZEN</span><small>CONSULT SERVICES</small></div>
+        <div className="kaizen-top-actions">
         <button type="button" className="kaizen-control" onClick={() => setCommandPaletteOpen(true)} aria-label="Selecionar modelo de inteligência artificial">Modelo</button>
+        <ApprovalBell />
         <button
           onClick={toggleSystemPanel}
           className="p-1.5 rounded-md transition-colors cursor-pointer"
           style={{ color: 'var(--color-text-tertiary)' }}
-          title={`${systemPanelOpen ? 'Hide' : 'Show'} system panel (${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}+I)`}
+          title={`${systemPanelOpen ? 'Fechar' : 'Abrir'} painel Sistema (Ctrl+I)`}
+          aria-label={systemPanelOpen ? 'Fechar painel Sistema' : 'Abrir painel Sistema'}
+          aria-expanded={systemPanelOpen}
         >
           <PanelIcon size={16} />
         </button>
+        </div>
       </div>
 
       {/* Data sources banner */}
