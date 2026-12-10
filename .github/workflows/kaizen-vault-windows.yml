@@ -2,14 +2,14 @@ name: Kaizen Windows DPAPI validation
 on:
   push:
     branches: [develop]
-    paths: ['openjarvis/src/openjarvis/core/kaizen_*.py','openjarvis/scripts/test_kaizen_vault_windows.py', 'openjarvis/scripts/test_kaizen_memory_windows.py', 'start-kaizen-cloudflare.ps1', '.github/workflows/kaizen-capacity.yml','.github/workflows/kaizen-vault-windows.yml']
+    paths: ['openjarvis/src/openjarvis/core/kaizen_*.py','openjarvis/scripts/test_kaizen_vault_windows.py', 'openjarvis/scripts/test_kaizen_memory_windows.py', 'openjarvis/scripts/kaizen_memory_homologacao.py', 'start-kaizen-cloudflare.ps1', '.github/workflows/kaizen-capacity.yml','.github/workflows/kaizen-vault-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   dpapi:
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

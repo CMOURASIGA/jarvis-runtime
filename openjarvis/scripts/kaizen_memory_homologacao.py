@@ -74,7 +74,7 @@ if __name__=="__main__":
         run()
     except Exception:
         check("Comunicação com backend local",False)
-    passed=len(checks)==10 and all(x["pass"] for x in checks)
+    passed=len(checks)==11 and all(x["pass"] for x in checks)
     result={"scenario":"HOM-KAI-009","verdict":"PASS_TECHNICAL" if passed else "FAIL","checks":checks}
     Path("hom-kaizen-009-result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
     print("RESULTADO:",result["verdict"],"|",sum(x["pass"] for x in checks),"/",len(checks))
