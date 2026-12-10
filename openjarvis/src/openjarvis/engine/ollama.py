@@ -10,6 +10,8 @@ from typing import Any, Dict, List
 
 import httpx
 
+from openjarvis.core.kaizen_capacity import enabled as kaizen_local, guarded, guarded_stream
+
 from openjarvis.core.ollama_host import normalize_ollama_host, ollama_host_from_env
 from openjarvis.core.registry import EngineRegistry
 from openjarvis.core.types import Message
@@ -101,6 +103,9 @@ def _ollama_request_options(
         options["num_ctx"] = _default_num_ctx()
     if kwargs.get("num_gpu") is not None:
         options["num_gpu"] = int(kwargs["num_gpu"])
+    if kaizen_local():
+        options['num_ctx'] = min(options['num_ctx'], 2048)
+        options['num_predict'] = min(options['num_predict'], 512)
     return options
 
 
@@ -138,6 +143,7 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
         # Last stream usage — captured from Ollama's final chunk
         self._last_stream_usage: Dict[str, int] = {}
 
+    @guarded
     def generate(
         self,
         messages: Sequence[Message],
@@ -171,6 +177,8 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
         # Disable extended thinking by default (Qwen3.5 etc.).
         # When enabled, thinking tokens consume the entire budget and
         # the visible content comes back empty.
+        if kaizen_local():
+            payload["keep_alive"] = 0
         if "think" not in kwargs:
             payload["think"] = False
         elif kwargs["think"] is not None:
@@ -271,6 +279,7 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 result["tool_calls"] = tool_calls
         return result
 
+    @guarded_stream
     async def stream(
         self,
         messages: Sequence[Message],
@@ -294,6 +303,8 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
         # caller opted in. Qwen3/etc. with thinking on can stall the visible
         # stream for 60+ seconds before any tokens reach the client, which
         # frontends interpret as a "Load failed" timeout.
+        if kaizen_local():
+            payload["keep_alive"] = 0
         if "think" not in kwargs:
             payload["think"] = False
         elif kwargs["think"] is not None:
@@ -351,6 +362,7 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 f"Ollama not reachable at {self._host}"
             ) from exc
 
+    @guarded_stream
     async def stream_full(
         self,
         messages: Sequence[Message],
@@ -389,6 +401,8 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 kwargs=kwargs,
             ),
         }
+        if kaizen_local():
+            payload["keep_alive"] = 0
         if "think" not in kwargs:
             payload["think"] = False
         elif kwargs["think"] is not None:

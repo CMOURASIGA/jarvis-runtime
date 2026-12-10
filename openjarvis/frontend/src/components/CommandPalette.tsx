@@ -13,20 +13,13 @@ import {
 
 /** Popular models that users can download from the catalogue. */
 const CATALOGUE_MODELS = [
-  { id: 'qwen3.5:0.8b', size: '~1 GB', desc: 'Qwen 3.5 0.8B — fast, lightweight' },
-  { id: 'qwen3.5:2b', size: '~2.7 GB', desc: 'Qwen 3.5 2B' },
-  { id: 'qwen3.5:4b', size: '~3.4 GB', desc: 'Qwen 3.5 4B — recommended default' },
-  { id: 'qwen3.5:9b', size: '~6.6 GB', desc: 'Qwen 3.5 9B' },
-  { id: 'qwen3.5:27b', size: '~17 GB', desc: 'Qwen 3.5 27B' },
-  { id: 'qwen3.5:35b', size: '~24 GB', desc: 'Qwen 3.5 35B' },
-  { id: 'qwen3.5:122b', size: '~81 GB', desc: 'Qwen 3.5 122B — largest' },
-  { id: 'llama3.1:8b', size: '~4.9 GB', desc: 'Meta Llama 3.1 8B' },
-  { id: 'mistral:latest', size: '~4.1 GB', desc: 'Mistral 7B' },
-  { id: 'gemma3:latest', size: '~3.3 GB', desc: 'Gemma 3 4B' },
-  { id: 'deepseek-r1:7b', size: '~4.7 GB', desc: 'DeepSeek R1 7B' },
-  { id: 'deepseek-r1:8b', size: '~5 GB', desc: 'DeepSeek R1 8B — raciocínio' },
-  { id: 'gpt-oss:20b', size: '~14 GB', desc: 'OpenAI GPT-OSS 20B — avaliar RAM antes de baixar' },
-  { id: 'phi4:latest', size: '~9.1 GB', desc: 'Phi-4 14B' },
+  { id: 'gemma3:1b', size: '~0.8 GB', desc: 'Google Gemma 3 1B · candidato leve' },
+  { id: 'qwen3.5:0.8b', size: '~1.2 GB', desc: 'Alibaba Qwen 3.5 0.8B · candidato leve' },
+  { id: 'llama3.2:1b', size: '~1.3 GB', desc: 'Meta Llama 3.2 1B · candidato leve' },
+  { id: 'llama3.2:3b', size: '~2 GB', desc: 'Meta Llama 3.2 3B · avaliar RAM' },
+  { id: 'qwen3.5:2b', size: '~2.7 GB', desc: 'Alibaba Qwen 3.5 2B · avaliar RAM' },
+  { id: 'gemma3:4b', size: '~3.4 GB', desc: 'Google Gemma 3 4B · uso condicionado' },
+  { id: 'qwen2.5:7b', size: '~4.7 GB', desc: 'Alibaba Qwen 2.5 7B · uso eventual' },
 ];
 
 /** Cloud provider definitions */
@@ -162,10 +155,10 @@ export function CommandPalette() {
     if (modelId !== previousModel) {
       const { setModelLoading, addLogEntry } = useAppStore.getState();
       setModelLoading(true);
-      addLogEntry({ timestamp: Date.now(), level: 'info', category: 'model', message: `Switching to ${modelId}...` });
+      addLogEntry({ timestamp: Date.now(), level: 'info', category: 'model', message: `Selecionando ${modelId}...` });
       try {
         await preloadModel(modelId, owner);
-        addLogEntry({ timestamp: Date.now(), level: 'info', category: 'model', message: `${modelId} loaded` });
+        addLogEntry({ timestamp: Date.now(), level: 'info', category: 'model', message: `${modelId} selecionado; carga sob demanda` });
       } catch (e: any) {
         addLogEntry({ timestamp: Date.now(), level: 'error', category: 'model', message: `Failed to load ${modelId}: ${e.message}` });
       } finally {

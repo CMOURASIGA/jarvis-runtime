@@ -31,15 +31,18 @@ export function SystemPanel() {
   const selectedModel = useAppStore((s) => s.selectedModel);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const liveEnergy = useAppStore((s) => s.liveEnergy);
+  const [capacity, setCapacity] = useState<{available_gib:number; total_gib:number; profile_enabled:boolean; requirements:Record<string,number>} | null>(null);
   const [energy, setEnergy] = useState<EnergyData | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryStats | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
-      const [energyRes, telRes] = await Promise.allSettled([
+      const [energyRes, telRes, capRes] = await Promise.allSettled([
         apiFetch('/v1/telemetry/energy').then((r) => (r.ok ? r.json() : null)),
         apiFetch('/v1/telemetry/stats').then((r) => (r.ok ? r.json() : null)),
+        apiFetch('/v1/kaizen/capacity').then(r => r.ok ? r.json() : null),
       ]);
+      setCapacity(capRes.status === 'fulfilled' ? capRes.value : null);
       if (energyRes.status === 'fulfilled' && energyRes.value) {
         setEnergy(energyRes.value as EnergyData);
       }
@@ -136,8 +139,10 @@ export function SystemPanel() {
         <section>
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2">Modelos do servidor</h4>
           <div className="flex flex-col gap-2">
+            {capacity && <p className="text-xs">RAM disponível: {capacity.available_gib.toFixed(2)} / {capacity.total_gib.toFixed(2)} GiB · {capacity.profile_enabled ? "Proteção ativa" : "Proteção não ativa"}</p>}
             {models.map(model => <div key={model.id} className="rounded-lg px-3 py-2 flex gap-2 items-center" style={{background:'var(--color-bg-secondary)',border:'1px solid var(--color-border)'}}>
               <HardDrive size={14}/><span className="text-xs break-all flex-1">{model.id}</span>
+              {capacity?.profile_enabled && <span className="text-[10px]">{capacity.requirements[model.id] == null ? "Não homologado" : capacity.available_gib < capacity.requirements[model.id] ? "RAM insuficiente" : "RAM preliminar OK"}</span>}
               {model.id === selectedModel && <span className="text-[10px]" style={{color:'var(--color-success)'}}>Selecionado</span>}
             </div>)}
             {models.length === 0 && <p className="text-xs">Nenhum modelo informado pelo servidor.</p>}
@@ -146,51 +151,7 @@ export function SystemPanel() {
         </section>
         <section>
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2">Custo local estimado</h4>
-          <p className="text-sm">{savings ? '      </div>
-    </div>
-  );
-}
-
-function MiniStat({
-  icon: Icon,
-  label,
-  value,
-  unit,
-}: {
-  icon: typeof Zap;
-  label: string;
-  value: string;
-  unit?: string;
-}) {
-  return (
-    <div
-      className="rounded-lg px-2.5 py-2"
-      style={{ background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}
-    >
-      <div className="flex items-center gap-1 mb-0.5">
-        <Icon size={10} style={{ color: 'var(--color-accent)' }} />
-        <span className="text-[10px]" style={{ color: 'var(--color-text-tertiary)' }}>
-          {label}
-        </span>
-      </div>
-      <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-        {value}
-        {unit && (
-          <span className="text-[10px] font-normal ml-0.5" style={{ color: 'var(--color-text-tertiary)' }}>
-            {unit}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function formatNumber(n: number): string {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
-  return String(n);
-}
- + savings.local_cost.toFixed(4) : 'Sem medição'}</p>
+          <p className="text-sm">{savings ? 'US$ ' + savings.local_cost.toFixed(4) : 'Sem medição'}</p>
           <p className="text-[10px]">Estimativa de energia, não cobrança de API.</p>
         </section>
       </div>

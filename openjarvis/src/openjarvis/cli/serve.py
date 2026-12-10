@@ -265,6 +265,9 @@ def serve(
     selection_model = (
         model_name or config.server.model or config.intelligence.default_model or None
     )
+    from openjarvis.core.kaizen_capacity import enabled as kaizen_local
+    if kaizen_local():
+        engine_key = 'ollama'
     resolved = get_engine(config, engine_key, model=selection_model)
     if resolved is None:
         console.print(
@@ -274,6 +277,8 @@ def serve(
         sys.exit(1)
 
     engine_name, engine = resolved
+    if kaizen_local() and engine_name != 'ollama':
+        raise click.ClickException('Perfil local Kaizen: somente Ollama permitido.')
 
     # Apply security guardrails
     from openjarvis.security import setup_security
@@ -292,7 +297,7 @@ def serve(
         or os.environ.get("GOOGLE_API_KEY")
         or os.environ.get("OPENROUTER_API_KEY")
     )
-    if _has_cloud and engine_name != "cloud":
+    if not kaizen_local() and _has_cloud and engine_name != "cloud":
         try:
             from openjarvis.engine.cloud import CloudEngine
 
@@ -329,7 +334,7 @@ def serve(
         logger.debug("Engine instrumentation failed: %s", exc)
 
     # Discover models
-    all_engines = discover_engines(config)
+    all_engines = [] if kaizen_local() else discover_engines(config)
     all_models = discover_models(all_engines)
     for ek, model_ids in all_models.items():
         merge_discovered_models(ek, model_ids)

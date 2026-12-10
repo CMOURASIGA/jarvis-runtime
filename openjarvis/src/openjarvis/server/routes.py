@@ -156,12 +156,25 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
     return [combined_system, *non_system_messages]
 
 
+@router.get("/v1/kaizen/capacity")
+async def kaizen_capacity():
+    from openjarvis.core.kaizen_capacity import snapshot
+    return snapshot()
+
+
 @router.post("/v1/chat/completions")
 async def chat_completions(request_body: ChatCompletionRequest, request: Request):
     """Handle chat completion requests (streaming and non-streaming)."""
     engine = request.app.state.engine
     agent = getattr(request.app.state, "agent", None)
     model = request_body.model
+    from openjarvis.core.kaizen_capacity import enabled as kaizen_local, check
+    if kaizen_local():
+        import psutil
+        try:
+            check(model, psutil.virtual_memory().available)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
     use_server_agent = (
         agent is not None
         and not request_body.tools
@@ -1340,6 +1353,10 @@ async def reload_cloud_engine(request: Request):
     key so that cloud models become available without a full app restart.
     """
     import os
+
+    from openjarvis.core.kaizen_capacity import enabled as kaizen_local
+    if kaizen_local():
+        raise HTTPException(status_code=403, detail='Perfil local: provedores externos desativados.')
 
     submitted_keys: dict[str, str] | None = None
     try:
