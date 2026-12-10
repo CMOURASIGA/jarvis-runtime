@@ -62,3 +62,19 @@ describe('setModels', () => {
     expect(useAppStore.getState().selectedModel).toBe('qwen3.5:4b');
   });
 });
+
+it('restores an explicitly selected remote model after a reload without enabling remote by default', async()=>{
+ const remote={...model('@cf/google/gemma-4-26b-a4b-it'),owned_by:'kaizen-cloudflare'};
+ let {useAppStore}=await import('./store');
+ useAppStore.getState().setModels([model('gemma3:4b'),remote]);
+ expect(useAppStore.getState().selectedModel).toBe('gemma3:4b');
+ useAppStore.getState().setSelectedModel(remote.id);
+ vi.resetModules();
+ ({useAppStore}=await import('./store'));
+ useAppStore.getState().setModels([model('gemma3:4b'),remote]);
+ expect(useAppStore.getState().selectedModel).toBe(remote.id);
+ useAppStore.getState().setModels([model('gemma3:4b')]);
+ expect(useAppStore.getState().selectedModel).toBe('');
+ useAppStore.getState().setModels([model('gemma3:4b'),remote]);
+ expect(useAppStore.getState().selectedModel).toBe(remote.id);
+});

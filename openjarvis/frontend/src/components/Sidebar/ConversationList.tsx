@@ -78,7 +78,7 @@ export function ConversationList({ searchQuery, onSelect }: Props) {
                   fontWeight: isActive ? 500 : 400,
                 }}
               >
-                {conv.title}
+                {conv.title === 'New chat' ? 'Nova conversa' : conv.title}
               </div>
               <div className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-tertiary)' }}>
                 {formatRelativeTime(conv.updatedAt)}

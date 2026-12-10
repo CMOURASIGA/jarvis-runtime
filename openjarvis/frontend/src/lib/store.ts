@@ -354,7 +354,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const store = loadConversations();
       const conv: Conversation = {
         id: generateId(),
-        title: 'New chat',
+        title: 'Nova conversa',
         createdAt: Date.now(),
         updatedAt: Date.now(),
         model: model || get().selectedModel || 'default',
@@ -424,7 +424,7 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!conv) return;
       conv.messages.push(message);
       conv.updatedAt = Date.now();
-      if (message.role === 'user' && conv.title === 'New chat') {
+      if (message.role === 'user' && (conv.title === 'New chat' || conv.title === 'Nova conversa')) {
         conv.title =
           message.content.slice(0, 50) +
           (message.content.length > 50 ? '...' : '');
@@ -499,6 +499,11 @@ export const useAppStore = create<AppState>((set, get) => {
           models.find((m) => !isEmbedOnlyModel(m.id) && m.owned_by !== 'kaizen-cloudflare')?.id ||
           '';
 
+        const saved = state.settings.defaultModel;
+        if (saved === '@cf/google/gemma-4-26b-a4b-it' && (!state.selectedModel || state.selectedModel === saved)) {
+          // Never silently switch an explicitly chosen remote model to a local model.
+          return {models, selectedModel: models.some(m=>m.id===saved && m.owned_by==='kaizen-cloudflare') ? saved : ''};
+        }
         const currentIsBad =
           !!state.selectedModel && isEmbedOnlyModel(state.selectedModel);
         const currentMissing =
@@ -516,7 +521,16 @@ export const useAppStore = create<AppState>((set, get) => {
         return { models };
       }),
     setModelsLoading: (loading: boolean) => set({ modelsLoading: loading }),
-    setSelectedModel: (model: string) => set({ selectedModel: model }),
+    setSelectedModel: (model: string) => {
+      // Persist only an explicitly selected, advertised chat model, not a token.
+      if (get().models.some(m => m.id === model) && !isEmbedOnlyModel(model)) {
+        const settings = {...get().settings, defaultModel: model};
+        try { saveSettings(settings); } catch { /* preference remains usable in memory */ }
+        set({selectedModel:model, settings});
+      } else {
+        set({selectedModel:model});
+      }
+    },
     setServerInfo: (info: ServerInfo | null) => set({ serverInfo: info }),
     setSavings: (data: SavingsData | null) => set({ savings: data }),
     incrementSavings: (usage: TokenUsage) => {

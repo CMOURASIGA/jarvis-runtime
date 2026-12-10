@@ -1,0 +1,4 @@
+import {expect,it} from 'vitest';
+import {measured,percent,modelStatus} from './kaizen-dashboard';
+it('distinguishes missing metrics from real zero',()=>{expect(measured(undefined)).toBeNull();expect(measured(0)).toBe(0);expect(percent(undefined,8000)).toBeNull();expect(percent(0,8000)).toBe(0);expect(percent(400,8000)).toBe(5);});
+it('separates remote and local capacity without assuming availability',()=>{const cap={available_gib:3,total_gib:16,profile_enabled:true,requirements:{'gemma3:4b':6}};expect(modelStatus({id:'gemma3:4b',owned_by:'ollama'},cap,null)).toBe('RAM insuficiente');expect(modelStatus({id:'x',owned_by:'kaizen-cloudflare'},cap,null)).toContain('não confirmada');expect(modelStatus({id:'x',owned_by:'kaizen-cloudflare'},cap,{configured:true})).toContain('Remoto configurado');});
