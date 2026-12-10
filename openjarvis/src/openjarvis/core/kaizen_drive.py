@@ -271,6 +271,15 @@ def execute(action,body):
                 provenance={"provider":"google_drive","account":row["email"],"file_id":meta["id"],"modified_time":meta.get("modifiedTime",""),"version":meta.get("version","")}
                 preview=memory.execute(body["scope"],"document-preview",{"filename":name,"data":encoded},provenance=provenance)
                 _PREVIEW={"account":row["id"],"file":file_id,"scope":body["scope"],"digest":preview["digest"],"name":name,"encoded":encoded,"meta":meta,"origin":provenance,"expires":time.monotonic()+300}
+                snapshot=_PREVIEW
+                def expire():
+                    global _PREVIEW
+                    with _LOCK:
+                        if _PREVIEW is snapshot:
+                            _PREVIEW=None
+                timer=threading.Timer(300,expire)
+                timer.daemon=True
+                timer.start()
                 return preview
             pending=_PREVIEW
             _PREVIEW=None
