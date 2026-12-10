@@ -22,3 +22,5 @@
 .kaizen-top-actions{grid-column:3;display:flex;justify-content:flex-end;align-items:center;gap:4px;min-width:max-content}
 .kaizen-top-actions>button{flex-shrink:0}
 @container (max-width:440px){.kaizen-top{grid-template-columns:1fr;gap:4px;min-height:82px;padding:6px 10px}.kaizen-top .kaizen-brand{grid-column:1;grid-row:1}.kaizen-top-actions{grid-column:1;grid-row:2;justify-content:flex-end;min-width:0;gap:6px}}
+
+.kaizen-top .kaizen-approval-dropdown{max-width:calc(100cqw - 64px)}

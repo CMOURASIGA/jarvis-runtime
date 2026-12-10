@@ -108,7 +108,7 @@ export function ApprovalBell() {
       {/* Dropdown */}
       {open && (
         <div
-          className="absolute right-0 top-full mt-1 rounded-xl shadow-2xl overflow-hidden flex flex-col"
+          className="kaizen-approval-dropdown absolute right-0 top-full mt-1 rounded-xl shadow-2xl overflow-hidden flex flex-col"
           style={{
             width: 'min(340px, calc(100vw - 24px))',
             maxHeight: 'min(500px, 70vh)',
