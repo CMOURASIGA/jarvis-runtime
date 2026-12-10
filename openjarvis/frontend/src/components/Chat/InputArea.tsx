@@ -513,7 +513,7 @@ export function InputArea() {
       const totalMs = Date.now() - startTime;
       const appState = useAppStore.getState();
       const selectedOwner = appState.models.find((m) => m.id === selectedModel)?.owned_by;
-      const engineLabel = resolveChatEngine({
+      const engineLabel = remoteRequest ? 'cloudflare' : resolveChatEngine({
         routedEngine,
         serverEngine: appState.serverInfo?.engine,
         selectedModel,

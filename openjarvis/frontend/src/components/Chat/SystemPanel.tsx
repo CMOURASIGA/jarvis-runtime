@@ -71,10 +71,11 @@ export function SystemPanel() {
 
   return (
     <div
-      className="flex flex-col h-full overflow-y-auto"
+      className="flex flex-col h-full overflow-y-auto overflow-x-hidden"
       style={{
-        width: 280,
-        minWidth: 280,
+        width: 'min(320px, 100vw)',
+        minWidth: 0,
+        flexShrink: 0,
         background: 'var(--color-bg)',
         borderLeft: '1px solid var(--color-border)',
       }}
@@ -101,7 +102,7 @@ export function SystemPanel() {
         {/* Session Stats */}
         <section>
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-tertiary)' }}>
-            Session
+            Sessão local (Ollama)
           </h4>
           <div className="grid grid-cols-2 gap-2">
             <MiniStat icon={Hash} label="Solicitações" value={String(savings?.total_calls ?? telemetry?.total_requests ?? "—")} />
@@ -109,7 +110,7 @@ export function SystemPanel() {
           </div>
         </section>
 
-        {cloud?.configured && <section className="text-xs flex flex-col gap-2"><h4 className="font-medium uppercase">Cloudflare · consumo diário</h4><p>Consumo registrado pelo Kaizen: {cloud.daily_neurons_reported?.toFixed(2) ?? 'indisponível'} Neurons</p><p>Reserva conservadora: {cloud.daily_neurons_reserved?.toFixed(2) ?? 'indisponível'}</p><p>Saldo interno estimado: {cloud.daily_estimated_remaining?.toFixed(2) ?? 'indisponível'} / {cloud.daily_internal_limit ?? '—'}</p><p>Solicitações: {cloud.daily_attempts ?? '—'} / {cloud.daily_attempt_limit ?? '—'}</p><p>Dia UTC: {cloud.day_utc}. Não inclui outros aplicativos. Confira a franquia real no painel Cloudflare; renovação às 00h UTC.</p></section>}
+        {cloud?.configured && <section className="text-xs flex flex-col gap-2"><h4 className="font-medium uppercase">Cloudflare · consumo diário</h4><p>Consumo registrado pelo Kaizen: {cloud.daily_neurons_reported?.toFixed(2) ?? 'indisponível'} Neurons</p><p>Reserva conservadora: {cloud.daily_neurons_reserved?.toFixed(2) ?? 'indisponível'}</p><p>Saldo interno estimado: {cloud.daily_estimated_remaining?.toFixed(2) ?? 'indisponível'} / {cloud.daily_internal_limit ?? '—'}</p><p>Tentativas reservadas: {cloud.daily_attempts ?? '—'} / {cloud.daily_attempt_limit ?? '—'}</p><p>Dia UTC: {cloud.day_utc}. Não inclui outros aplicativos. Confira a franquia real no painel Cloudflare; renovação às 00h UTC.</p></section>}
         {/* Device */}
         <section>
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-tertiary)' }}>
@@ -144,8 +145,8 @@ export function SystemPanel() {
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2">Modelos do servidor</h4>
           <div className="flex flex-col gap-2">
             {capacity && <p className="text-xs">RAM disponível: {capacity.available_gib.toFixed(2)} / {capacity.total_gib.toFixed(2)} GiB · {capacity.profile_enabled ? "Proteção ativa" : "Proteção não ativa"}</p>}
-            {models.map(model => <div key={model.id} className="rounded-lg px-3 py-2 flex gap-2 items-center" style={{background:'var(--color-bg-secondary)',border:'1px solid var(--color-border)'}}>
-              <HardDrive size={14}/><span className="text-xs break-all flex-1">{model.id}</span>
+            {models.map(model => <div key={model.id} className="rounded-lg px-3 py-2 flex gap-2 items-start flex-wrap" style={{background:'var(--color-bg-secondary)',border:'1px solid var(--color-border)'}}>
+              <HardDrive size={14}/><span className="text-xs min-w-0 flex-1 break-words">{model.owned_by === 'kaizen-cloudflare' ? 'Gemma 4 26B · Cloudflare' : model.id}</span>
               {model.owned_by === 'kaizen-cloudflare' && <span className="text-[10px]">Remoto · público</span>}
               {model.owned_by !== 'kaizen-cloudflare' && capacity?.profile_enabled && <span className="text-[10px]">{capacity.requirements[model.id] == null ? "Não homologado" : capacity.available_gib < capacity.requirements[model.id] ? "RAM insuficiente" : "RAM preliminar OK"}</span>}
               {model.id === selectedModel && <span className="text-[10px]" style={{color:'var(--color-success)'}}>Selecionado</span>}

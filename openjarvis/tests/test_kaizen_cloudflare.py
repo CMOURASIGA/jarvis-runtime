@@ -126,3 +126,31 @@ def test_citation_gate(configured):
     with pytest.raises(cf.CloudflareError,match="referências numeradas"):
         cf.ask("reforma tributária",consent=True,research=True,search_consent=True,transport=model,search_transport=index)
     assert cf.budget.read("a"*32)["daily_neurons_reported"]==2
+
+def test_official_fallback_when_index_unavailable(configured):
+    from openjarvis.core.kaizen_public_search import search
+    def page(req):
+        assert req.url.host=="www.planalto.gov.br"
+        n="214" if "214" in req.url.path else "227"
+        text=("<html><meta charset='windows-1252'><p>LEI COMPLEMENTAR Nº "+n+", DE 16 DE JANEIRO DE 2025</p><p>"+("Institui o Imposto sobre Bens e Serviços e disciplina os objetivos da reforma tributária. "*5)+"</p></html>")
+        return httpx.Response(200,headers={"content-type":"text/html"},content=text.encode("cp1252"))
+    results,evidence,_=search("Quais leis complementares regulamentam a reforma tributária?",transport=httpx.MockTransport(lambda req:httpx.Response(429)),page_transport=httpx.MockTransport(page))
+    assert len(results)==2 and all(x["access"]=="official_html" for x in results)
+    assert "LEI COMPLEMENTAR Nº 214" in evidence and "Serviços" in evidence
+    assert "LEI COMPLEMENTAR Nº 227" in evidence
+
+def test_receita_index_discovers_specific_news():
+    from openjarvis.core.kaizen_public_search import primary_candidates
+    def page(req):
+        assert req.url.host=="www.gov.br"
+        if req.url.path.endswith("/noticias/"):
+            return httpx.Response(200,headers={"content-type":"text/html"},text='<a href="/receitafederal/pt-br/assuntos/noticias/2026/dezembro/ipi">Receita prorroga consulta IPI</a><a href="https://evil.example/noticias">Reforma tributária</a>')
+        assert req.url.path.endswith("/ipi")
+        return httpx.Response(200,headers={"content-type":"text/html; charset=utf-8"},text='<meta property="article:published_time" content="2026-12-08"><p>'+("Consulta pública sobre IPI e a reforma tributária. "*8)+'</p>')
+    rows=primary_candidates("publicações mais recentes da Receita Federal sobre a reforma tributária",transport=httpx.MockTransport(page))
+    assert len(rows)==1 and rows[0][0]["date"]=="2026-12-08"
+
+def test_search_error_explains_no_cloudflare(configured):
+    with pytest.raises(cf.CloudflareError,match="HTTP 429"):
+        cf.ask("pesquise notícias",consent=True,research=True,search_consent=True,search_transport=httpx.MockTransport(lambda req:httpx.Response(429)),transport=httpx.MockTransport(lambda req:pytest.fail("model invoked")))
+    assert cf.budget.read("a"*32)["daily_neurons_reserved"]==0
