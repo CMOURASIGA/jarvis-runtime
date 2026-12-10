@@ -3,7 +3,7 @@ import { Send, Square, Paperclip, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore, generateId } from '../../lib/store';
 import { streamChat, streamResearch } from '../../lib/sse';
-import { isCloudflareModel, requiresPublicResearch, refersToPrevious, isSystemPanelCommand, approvedPublicHistory } from '../../lib/kaizen-cloudflare';
+import { isCloudflareModel, requiresPublicResearch, refersToPrevious, isSystemPanelCommand, approvedPublicHistory, approvePublicRequest } from '../../lib/kaizen-cloudflare';
 import { fetchSavings } from '../../lib/api';
 import { listConnectors, getSyncStatus } from '../../lib/connectors-api';
 import { serializeToolCallArguments } from '../../lib/tool-call';
@@ -205,8 +205,10 @@ export function InputArea() {
           return;
         }
       }
-      const preview = publicHistory.map(m => m.role + ': ' + m.content).join('\n\n');
-      if (!window.confirm('Confirme que a pergunta abaixo e o contexto exibido são públicos, sem dados pessoais ou sigilosos. Envio para Cloudflare' + (researchRequested ? ' e pesquisa da pergunta no You.com (sem histórico).' : '.') + '\n\nPergunta: ' + content + (preview ? '\n\nContexto a enviar:\n'+preview : '\n\nSem histórico.'))) { toast.info('Envio cancelado. Nenhuma solicitação foi enviada.'); return; }
+      if (!approvePublicRequest(content, publicHistory, researchRequested, message => window.confirm(message))) {
+        toast.info('Envio cancelado. Nenhuma solicitação foi enviada.');
+        return;
+      }
     }
     setInput('');
 

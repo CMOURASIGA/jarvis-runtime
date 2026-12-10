@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvedPublicHistory, isSystemPanelCommand, refersToPrevious, requiresPublicResearch } from './kaizen-cloudflare';
+import { approvePublicRequest, approvedPublicHistory, isSystemPanelCommand, refersToPrevious, requiresPublicResearch } from './kaizen-cloudflare';
 describe('Kaizen routing regression',()=>{
  it('requires research for the failed legal test and current questions',()=>{
   expect(requiresPublicResearch('Quais leis complementares regulamentam a reforma tributária? Informe as datas e os links oficiais.')).toBe(true);
@@ -18,4 +18,15 @@ describe('Kaizen routing regression',()=>{
   expect(h[1].content.length).toBeLessThanOrEqual(4000);
   expect(h[1].content).toContain('[corte]');
  });
+});
+
+it('does not authorize cancellation and previews exact public context and search destination',()=>{
+ const h=[{role:'assistant',content:'contexto público revisado'}];
+ let preview='';
+ expect(approvePublicRequest('pergunta pública',h,true,msg=>{preview=msg;return false;})).toBe(false);
+ expect(preview).toContain('pergunta pública');
+ expect(preview).toContain('contexto público revisado');
+ expect(preview).toContain('You.com (sem histórico)');
+ expect(preview).toContain('somente à Cloudflare');
+ expect(approvePublicRequest('pergunta pública',[],false,()=>true)).toBe(true);
 });

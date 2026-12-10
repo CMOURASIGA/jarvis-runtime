@@ -73,8 +73,10 @@ def ask(prompt: str, *, consent: bool, transport=None, history=None, research=Fa
             try:
                 sources, evidence, searched_at = search(prompt, transport=search_transport)
             except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+                budget.settle(account, day, 0.0)
                 raise CloudflareError(503, "Pesquisa pública indisponível. Não foi gerada resposta sem fontes.") from None
             if not sources:
+                budget.settle(account, day, 0.0)
                 raise CloudflareError(503, "Nenhuma fonte adequada encontrada. Reformule a pergunta pública.")
         payload = {
             "messages": [

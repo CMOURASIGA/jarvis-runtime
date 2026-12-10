@@ -25,3 +25,11 @@ describe('isolated Cloudflare transport', () => {
   expect(api.apiFetch).toHaveBeenCalledTimes(1);
  });
 });
+
+it('sends only explicitly approved context and research consent',async()=>{
+ api.apiFetch.mockResolvedValue(new Response(JSON.stringify({content:'Resposta [1]',sources:[{ref:1,url:'https://www.gov.br/noticia'}],usage:{total_tokens:20}})));
+ const h=[{role:'user',content:'public earlier question'},{role:'assistant',content:'public earlier answer'}];
+ const result=await streamChat({...request,public_consent:true,public_history:h,public_research:true}).next();
+ expect(JSON.parse(api.apiFetch.mock.calls[0][1].body)).toEqual({prompt:'public question',public_consent:true,history:h,research:true,search_consent:true});
+ expect(JSON.parse(result.value!.data).sources[0].ref).toBe(1);
+});

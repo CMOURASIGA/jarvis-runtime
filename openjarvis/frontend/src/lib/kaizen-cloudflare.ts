@@ -7,7 +7,7 @@ export function requiresPublicResearch(text: string): boolean {
 }
 export function refersToPrevious(text: string): boolean {
   const s = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return /\b(resposta anterior|mensagem anterior|pergunta anterior|assunto anterior|contexto anterior|o que voce (disse|falou)|considerando (isso|o que)|com base (nisso|no que))\b/.test(s);
+  return /\b(resposta anterior|mensagem anterior|pergunta anterior|assunto anterior|contexto anterior|conforme conversamos|conforme falamos|o que voce (disse|falou)|considerando (isso|o que)|com base (nisso|no que))\b/.test(s);
 }
 export function isSystemPanelCommand(text: string): boolean {
   const s = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -25,4 +25,10 @@ export function approvedPublicHistory(prev: PublicMessage[]): Array<{role:string
   }
   const recent=pairs.slice(-4);
   return recent.reduce((n,m)=>n+m.content.length,0)>10000?recent.slice(-2):recent;
+}
+
+export function approvePublicRequest(prompt:string, history:Array<{role:string;content:string}>, research:boolean, confirm:(message:string)=>boolean):boolean {
+  const preview=history.map(m=>m.role+': '+m.content).join('\n\n');
+  const message='Confirme que a pergunta e o contexto exibido são públicos, sem dados pessoais ou sigilosos. Envio para Cloudflare'+(research?' e consulta da pergunta no You.com (sem histórico), com leitura de páginas oficiais quando disponível.':'.')+'\n\nPergunta: '+prompt+(preview?'\n\nContexto a enviar somente à Cloudflare:\n'+preview:'\n\nSem histórico.');
+  return confirm(message) === true;
 }

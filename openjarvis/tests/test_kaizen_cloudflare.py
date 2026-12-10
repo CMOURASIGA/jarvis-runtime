@@ -80,6 +80,7 @@ def test_no_source_no_model(configured):
         pytest.fail("must not invoke model")
     with pytest.raises(cf.CloudflareError, match="Nenhuma fonte"):
         cf.ask("reforma tributária",consent=True,research=True,search_consent=True,transport=httpx.MockTransport(no_model),search_transport=httpx.MockTransport(lambda req:httpx.Response(200,json={"results":{}})))
+    assert cf.budget.read("a"*32)["daily_neurons_reserved"] == 0
 
 def test_persistent_daily_cap(configured, monkeypatch):
     monkeypatch.setattr(cf.budget,"MAX_ATTEMPTS",1)
@@ -121,7 +122,7 @@ def test_recent_sources_and_direct_read():
 
 def test_citation_gate(configured):
     index=httpx.MockTransport(lambda req:httpx.Response(200,json={"results":{"web":[{"url":"https://www.gov.br/noticia","title":"Fonte","snippets":["Texto"]}]}}))
-    model=httpx.MockTransport(lambda req:httpx.Response(200,json={"success":True,"result":{"choices":[{"message":{"content":"Afirmação [99]"}}],"usage":{"neurons":2}}}}))
+    model=httpx.MockTransport(lambda req:httpx.Response(200,json={"success":True,"result":{"choices":[{"message":{"content":"Afirmação [99]"}}],"usage":{"neurons":2}}}))
     with pytest.raises(cf.CloudflareError,match="referências numeradas"):
         cf.ask("reforma tributária",consent=True,research=True,search_consent=True,transport=model,search_transport=index)
     assert cf.budget.read("a"*32)["daily_neurons_reported"]==2
