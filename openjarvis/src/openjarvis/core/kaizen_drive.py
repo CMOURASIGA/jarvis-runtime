@@ -186,6 +186,8 @@ def _metadata(client,headers,file_id):
 
 def _download(client,headers,file_id):
     meta=_metadata(client,headers,file_id)
+    if meta.get("id")!=file_id or not meta.get("version"):
+        raise DriveError(409,"Identidade ou versão do arquivo não confirmada.")
     mime=meta.get("mimeType")
     if meta.get("trashed") or mime not in FORMATS or meta.get("capabilities",{}).get("canDownload") is not True:
         raise DriveError(400,"Arquivo não suportado ou download não permitido.")
@@ -271,11 +273,12 @@ def execute(action,body):
                 provenance={"provider":"google_drive","account":row["email"],"file_id":meta["id"],"modified_time":meta.get("modifiedTime",""),"version":meta.get("version","")}
                 preview=memory.execute(body["scope"],"document-preview",{"filename":name,"data":encoded},provenance=provenance)
                 _PREVIEW={"account":row["id"],"file":file_id,"scope":body["scope"],"digest":preview["digest"],"name":name,"encoded":encoded,"meta":meta,"origin":provenance,"expires":time.monotonic()+300}
-                snapshot=_PREVIEW
+                nonce=secrets.token_hex(16)
+                _PREVIEW["nonce"]=nonce
                 def expire():
                     global _PREVIEW
                     with _LOCK:
-                        if _PREVIEW is snapshot:
+                        if _PREVIEW and _PREVIEW.get("nonce")==nonce:
                             _PREVIEW=None
                 timer=threading.Timer(300,expire)
                 timer.daemon=True

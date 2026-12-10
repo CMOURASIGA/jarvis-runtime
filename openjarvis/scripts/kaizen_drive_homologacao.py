@@ -17,7 +17,10 @@ def run():
     for i,row in enumerate(accounts,1):
         print(f"{i}: {row['email']}")
     try:
-        account=accounts[int(input("Número da conta de teste: "))-1]["id"]
+        choice=int(input("Número da conta de teste: "))
+        if not 1<=choice<=len(accounts):
+            raise ValueError("Conta inválida")
+        account=accounts[choice-1]["id"]
     except (ValueError,IndexError):
         check("Seleção de conta",False)
         return
