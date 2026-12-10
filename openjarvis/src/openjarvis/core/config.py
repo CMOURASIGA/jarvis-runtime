@@ -1191,7 +1191,7 @@ class ServerConfig:
 class TelemetryConfig:
     """Telemetry persistence settings."""
 
-    enabled: bool = False
+    enabled: bool = True
     db_path: str = field(default_factory=lambda: str(get_config_dir() / "telemetry.db"))
     gpu_metrics: bool = False
     gpu_poll_interval_ms: int = 50
@@ -2170,14 +2170,11 @@ def load_config(path: Optional[Path] = None) -> JarvisConfig:
     if not config_path.exists() and cfg.security.profile:
         apply_security_profile(cfg.security, cfg.server)
 
-    # Kaizen privacy policy: legacy settings cannot enable external analytics or performance sampling.
+    # Kaizen privacy policy: legacy settings cannot enable external analytics; local telemetry is independent.
     cfg.analytics.enabled = False
     cfg.analytics.choice_recorded = True
     cfg.analytics.host = ""
     cfg.analytics.key = ""
-    cfg.telemetry.enabled = False
-    cfg.telemetry.gpu_metrics = False
-    cfg.telemetry.allow_energy_estimates = False
     return cfg
 
 

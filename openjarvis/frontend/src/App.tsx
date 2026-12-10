@@ -12,7 +12,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
 import { useAppStore } from './lib/store';
-import { fetchModels, fetchServerInfo, isTauri } from './lib/api';
+import { fetchModels, fetchServerInfo, fetchSavings, isTauri } from './lib/api';
 import { track, hashId } from './lib/analytics';
 
 export default function App() {
@@ -105,6 +105,15 @@ export default function App() {
     }, 500);
     return () => clearTimeout(t);
   }, []);
+
+  const setSavings = useAppStore(s => s.setSavings);
+  useEffect(() => {
+    if (!setupDone) return;
+    const refresh = () => { void fetchSavings().then(setSavings).catch(() => {}); };
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => clearInterval(timer);
+  }, [setupDone, setSavings]);
 
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
 

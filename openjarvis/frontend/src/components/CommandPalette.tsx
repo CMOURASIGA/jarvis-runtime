@@ -20,10 +20,12 @@ const CATALOGUE_MODELS = [
   { id: 'qwen3.5:27b', size: '~17 GB', desc: 'Qwen 3.5 27B' },
   { id: 'qwen3.5:35b', size: '~24 GB', desc: 'Qwen 3.5 35B' },
   { id: 'qwen3.5:122b', size: '~81 GB', desc: 'Qwen 3.5 122B — largest' },
-  { id: 'llama3.3:latest', size: '~4.9 GB', desc: 'Llama 3.3 8B' },
+  { id: 'llama3.1:8b', size: '~4.9 GB', desc: 'Meta Llama 3.1 8B' },
   { id: 'mistral:latest', size: '~4.1 GB', desc: 'Mistral 7B' },
   { id: 'gemma3:latest', size: '~3.3 GB', desc: 'Gemma 3 4B' },
   { id: 'deepseek-r1:7b', size: '~4.7 GB', desc: 'DeepSeek R1 7B' },
+  { id: 'deepseek-r1:8b', size: '~5 GB', desc: 'DeepSeek R1 8B — raciocínio' },
+  { id: 'gpt-oss:20b', size: '~14 GB', desc: 'OpenAI GPT-OSS 20B — avaliar RAM antes de baixar' },
   { id: 'phi4:latest', size: '~9.1 GB', desc: 'Phi-4 14B' },
 ];
 
@@ -270,9 +272,9 @@ export function CommandPalette() {
   };
 
   const TAB_LABELS: Record<Tab, string> = {
-    installed: `Installed Models (${models.length})`,
+    installed: `Instalados (${models.length})`,
     catalogue: 'Download',
-    cloud: 'Cloud Models',
+    cloud: 'Provedores / API',
   };
 
   return (
@@ -474,7 +476,7 @@ export function CommandPalette() {
               {CLOUD_PROVIDERS.map((provider) => {
                 const key = apiKeys[provider.envKey] || '';
                 const hasSavedKey = !!cloudKeyStatus[provider.envKey];
-                const hasKey = hasSavedKey || !!key.trim();
+                const hasKey = hasSavedKey;
                 const isVisible = showKeys[provider.envKey];
                 const isSaving = savingKey === provider.envKey;
 
@@ -485,7 +487,7 @@ export function CommandPalette() {
                       <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>{provider.name}</span>
                       {hasKey && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'color-mix(in srgb, var(--color-success) 10%, transparent)', color: 'var(--color-success)' }}>
-                          Connected
+                          Chave configurada
                         </span>
                       )}
                     </div>
@@ -498,7 +500,7 @@ export function CommandPalette() {
                           type={isVisible ? 'text' : 'password'}
                           value={key}
                           onChange={(e) => setApiKeys((prev) => ({ ...prev, [provider.envKey]: e.target.value }))}
-                          onBlur={() => handleKeyBlur(provider)}
+                          onBlur={() => { /* salvar apenas por ação explícita */ }}
                           placeholder={hasSavedKey ? 'Saved in secure storage' : provider.envKey}
                           disabled={!desktopKeyStorage || isSaving}
                           className="flex-1 text-xs px-2 py-1.5 bg-transparent outline-none font-mono"
@@ -523,6 +525,8 @@ export function CommandPalette() {
                       )}
                     </div>
 
+                    {desktopKeyStorage && key.trim() && <button type="button" disabled={isSaving} className="kaizen-control mb-2" onClick={() => handleKeyBlur(provider)}>Salvar chave</button>}
+                    <p className="text-[10px] mb-2">{desktopKeyStorage ? 'A chave não garante acesso ou saldo. Modelos externos podem gerar cobrança e receber o conteúdo enviado.' : 'Cadastro de chaves disponível apenas no desktop nativo; no navegador será necessário armazenamento seguro no servidor.'}</p>
                     {/* Models for this provider (only show if key is set) */}
                     {hasKey && (
                       <div className="ml-5 flex flex-col gap-1">

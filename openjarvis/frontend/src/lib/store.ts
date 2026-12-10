@@ -293,13 +293,13 @@ export const useAppStore = create<AppState>((set, get) => {
 
     commandPaletteOpen: false,
     sidebarOpen: false,
-    systemPanelOpen: true,
+    systemPanelOpen: false,
 
-    optInEnabled: localStorage.getItem(OPTIN_KEY) === 'true',
-    optInDisplayName: localStorage.getItem(OPTIN_NAME_KEY) || '',
-    optInEmail: localStorage.getItem(OPTIN_EMAIL_KEY) || '',
-    optInAnonId: localStorage.getItem(OPTIN_ANONID_KEY) || crypto.randomUUID(),
-    optInModalSeen: localStorage.getItem(OPTIN_SEEN_KEY) === 'true',
+    optInEnabled: false,
+    optInDisplayName: '',
+    optInEmail: '',
+    optInAnonId: '',
+    optInModalSeen: true,
     optInModalOpen: false,
 
     // ── Conversations ───────────────────────────────────────────────
@@ -588,15 +588,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
     // ── Opt-in sharing ──────────────────────────────────────────────
 
-    setOptIn: (enabled: boolean, displayName: string, email: string) => {
-      const anonId = get().optInAnonId;
-      localStorage.setItem(OPTIN_KEY, String(enabled));
-      localStorage.setItem(OPTIN_NAME_KEY, displayName);
-      localStorage.setItem(OPTIN_EMAIL_KEY, email);
-      localStorage.setItem(OPTIN_ANONID_KEY, anonId);
-      set({ optInEnabled: enabled, optInDisplayName: displayName, optInEmail: email });
+    setOptIn: (_enabled: boolean, _displayName: string, _email: string) => {
+      for (const key of [OPTIN_KEY, OPTIN_NAME_KEY, OPTIN_EMAIL_KEY, OPTIN_ANONID_KEY]) localStorage.removeItem(key);
+      set({ optInEnabled:false, optInDisplayName:'', optInEmail:'', optInAnonId:'' });
     },
-    setOptInModalOpen: (open: boolean) => set({ optInModalOpen: open }),
+    setOptInModalOpen: (_open: boolean) => set({ optInModalOpen: false }),
     markOptInModalSeen: () => {
       localStorage.setItem(OPTIN_SEEN_KEY, 'true');
       set({ optInModalSeen: true });

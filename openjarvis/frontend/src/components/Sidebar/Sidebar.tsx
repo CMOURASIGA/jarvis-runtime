@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import {
   MessageSquare,
+  BarChart3,
   Plus,
   Settings,
   Search,
@@ -53,6 +54,7 @@ export function Sidebar() {
 
   const navItems = [
     { path: '/', icon: MessageSquare, label: 'Chat' },
+    { path: '/dashboard', icon: BarChart3, label: 'Painel técnico' },
     { path: '/data-sources', icon: Database, label: 'Fontes de dados' },
     { path: '/agents', icon: Bot, label: 'Agentes' },
     { path: '/logs', icon: ScrollText, label: 'Logs' },

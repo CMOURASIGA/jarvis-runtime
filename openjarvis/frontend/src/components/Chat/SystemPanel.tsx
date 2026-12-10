@@ -3,17 +3,12 @@ import {
   Zap,
   Activity,
   Thermometer,
-  DollarSign,
-  TrendingDown,
-  Cloud,
   HardDrive,
   Hash,
   X,
-  Trophy,
-  ExternalLink,
 } from 'lucide-react';
 import { useAppStore } from '../../lib/store';
-import { getBase, authHeaders } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 
 interface EnergyData {
   total_energy_j?: number;
@@ -28,27 +23,22 @@ interface TelemetryStats {
   total_tokens?: number;
 }
 
-const CLOUD_PRICING = [
-  { name: 'GPT-5.6 Sol', input: 5.00, output: 30.00, primary: true },
-  { name: 'Claude Fable 5', input: 10.00, output: 50.00, primary: false },
-  { name: 'Gemini 3.1 Pro', input: 2.00, output: 12.00, primary: false },
-];
 
 export function SystemPanel() {
   const savings = useAppStore((s) => s.savings);
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
-  const optInEnabled = useAppStore((s) => s.optInEnabled);
-  const setOptInModalOpen = useAppStore((s) => s.setOptInModalOpen);
+  const models = useAppStore((s) => s.models);
+  const selectedModel = useAppStore((s) => s.selectedModel);
+  const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const liveEnergy = useAppStore((s) => s.liveEnergy);
   const [energy, setEnergy] = useState<EnergyData | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryStats | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
-      const base = getBase();
       const [energyRes, telRes] = await Promise.allSettled([
-        fetch(`${base}/v1/telemetry/energy`, { headers: authHeaders() }).then((r) => (r.ok ? r.json() : null)),
-        fetch(`${base}/v1/telemetry/stats`, { headers: authHeaders() }).then((r) => (r.ok ? r.json() : null)),
+        apiFetch('/v1/telemetry/energy').then((r) => (r.ok ? r.json() : null)),
+        apiFetch('/v1/telemetry/stats').then((r) => (r.ok ? r.json() : null)),
       ]);
       if (energyRes.status === 'fulfilled' && energyRes.value) {
         setEnergy(energyRes.value as EnergyData);
@@ -72,8 +62,6 @@ export function SystemPanel() {
     if (savings) fetchData();
   }, [savings, fetchData]);
 
-  const promptK = (savings?.total_prompt_tokens ?? 0) / 1000;
-  const completionK = (savings?.total_completion_tokens ?? 0) / 1000;
 
   return (
     <div
@@ -91,13 +79,13 @@ export function SystemPanel() {
         style={{ borderBottom: '1px solid var(--color-border)' }}
       >
         <span className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--color-text-secondary)' }}>
-          System
+          Sistema
         </span>
         <button
           onClick={toggleSystemPanel}
           className="p-1 rounded-md transition-colors cursor-pointer"
           style={{ color: 'var(--color-text-tertiary)' }}
-          title="Close panel"
+          title="Fechar painel"
         >
           <X size={14} />
         </button>
@@ -110,164 +98,100 @@ export function SystemPanel() {
             Session
           </h4>
           <div className="grid grid-cols-2 gap-2">
-            <MiniStat icon={Hash} label="Requests" value={String(savings?.total_calls ?? telemetry?.total_requests ?? 0)} />
-            <MiniStat icon={Hash} label="Output Tokens" value={formatNumber(savings?.total_completion_tokens ?? telemetry?.total_tokens ?? 0)} />
+            <MiniStat icon={Hash} label="Solicitações" value={String(savings?.total_calls ?? telemetry?.total_requests ?? "—")} />
+            <MiniStat icon={Hash} label="Tokens de saída" value={savings?.total_completion_tokens != null ? formatNumber(savings.total_completion_tokens) : "—"} />
           </div>
         </section>
 
         {/* Device */}
         <section>
           <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-tertiary)' }}>
-            Device
+            Servidor de IA
           </h4>
           <div className="grid grid-cols-2 gap-2">
             {energy?.cpu_temp_c != null && (
-              <MiniStat icon={Thermometer} label="CPU Temp" value={String(Math.round(energy.cpu_temp_c))} unit="°C" />
+              <MiniStat icon={Thermometer} label="Temperatura CPU" value={String(Math.round(energy.cpu_temp_c))} unit="°C" />
             )}
             {energy?.gpu_temp_c != null && (
-              <MiniStat icon={Thermometer} label="GPU Temp" value={String(Math.round(energy.gpu_temp_c))} unit="°C" />
+              <MiniStat icon={Thermometer} label="Temperatura GPU" value={String(Math.round(energy.gpu_temp_c))} unit="°C" />
             )}
             <MiniStat
               icon={Zap}
-              label="Power"
-              value={(liveEnergy?.power_w ?? energy?.avg_power_w ?? 0).toFixed(1)}
+              label="Potência"
+              value={(liveEnergy?.power_w ?? energy?.avg_power_w)?.toFixed(1) ?? "—"}
               unit="W"
             />
             <MiniStat
               icon={Activity}
-              label="Energy"
+              label="Energia"
               value={(
-                ((liveEnergy?.energy_j ?? energy?.total_energy_j ?? 0) / 1000)
-              ).toFixed(1)}
+                (liveEnergy?.energy_j ?? energy?.total_energy_j) != null ? ((liveEnergy?.energy_j ?? energy?.total_energy_j ?? 0) / 1000).toFixed(1) : "—"
+              )}
               unit="kJ"
             />
           </div>
         </section>
 
 
-        {/* Cost Comparison */}
         <section>
-          <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-tertiary)' }}>
-            Cost Comparison
-          </h4>
-
-          {/* Local */}
-          <div
-            className="flex items-center gap-2 rounded-lg px-3 py-2 mb-2"
-            style={{ background: 'var(--color-accent-subtle)', border: '1px solid var(--color-accent)' }}
-          >
-            <HardDrive size={14} style={{ color: 'var(--color-accent)' }} />
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-medium truncate" style={{ color: 'var(--color-text)' }}>Local</div>
-            </div>
-            <div className="text-sm font-semibold" style={{ color: 'var(--color-success)' }}>
-              ${(savings?.local_cost ?? 0).toFixed(4)}
-            </div>
+          <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2">Modelos do servidor</h4>
+          <div className="flex flex-col gap-2">
+            {models.map(model => <div key={model.id} className="rounded-lg px-3 py-2 flex gap-2 items-center" style={{background:'var(--color-bg-secondary)',border:'1px solid var(--color-border)'}}>
+              <HardDrive size={14}/><span className="text-xs break-all flex-1">{model.id}</span>
+              {model.id === selectedModel && <span className="text-[10px]" style={{color:'var(--color-success)'}}>Selecionado</span>}
+            </div>)}
+            {models.length === 0 && <p className="text-xs">Nenhum modelo informado pelo servidor.</p>}
+            <button type="button" className="kaizen-control" onClick={() => setCommandPaletteOpen(true)}>Central de modelos</button>
           </div>
-
-          {/* Cloud providers */}
-          <div className="flex flex-col gap-1.5">
-            {CLOUD_PRICING.map((provider) => {
-              const cost = (promptK * provider.input) / 1000 + (completionK * provider.output) / 1000;
-              const saved = cost - (savings?.local_cost ?? 0);
-              return (
-                <div
-                  key={provider.name}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2"
-                  style={{
-                    background: provider.primary ? 'var(--color-bg-secondary)' : 'var(--color-bg-secondary)',
-                    border: provider.primary ? '1px solid var(--color-border-accent, var(--color-accent))' : '1px solid transparent',
-                  }}
-                >
-                  <Cloud size={14} style={{ color: 'var(--color-text-tertiary)' }} />
-                  <div className="flex-1 min-w-0">
-                    <div
-                      className="text-xs truncate"
-                      style={{
-                        color: provider.primary ? 'var(--color-text)' : 'var(--color-text-secondary)',
-                        fontWeight: provider.primary ? 500 : 400,
-                      }}
-                    >
-                      {provider.name}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-xs font-mono" style={{ color: 'var(--color-text)' }}>
-                      ${cost.toFixed(4)}
-                    </div>
-                    {saved > 0.0001 && (
-                      <div className="text-[9px] flex items-center gap-0.5 justify-end" style={{ color: 'var(--color-success)' }}>
-                        <TrendingDown size={8} />
-                        ${saved.toFixed(4)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-
         </section>
-
-        {/* Leaderboard / Share */}
         <section>
-          <h4
-            className="text-[11px] font-medium uppercase tracking-wide mb-2"
-            style={{ color: 'var(--color-text-tertiary)' }}
-          >
-            Leaderboard
-          </h4>
+          <h4 className="text-[11px] font-medium uppercase tracking-wide mb-2">Custo local estimado</h4>
+          <p className="text-sm">{savings ? '      </div>
+    </div>
+  );
+}
 
-          <button
-            onClick={() => setOptInModalOpen(true)}
-            className="w-full flex items-center gap-2 rounded-lg px-3 py-2.5 transition-colors cursor-pointer"
-            style={{
-              background: optInEnabled
-                ? 'var(--color-accent-subtle)'
-                : 'var(--color-bg-secondary)',
-              border: optInEnabled
-                ? '1px solid var(--color-accent)'
-                : '1px solid var(--color-border)',
-            }}
-          >
-            <Trophy
-              size={14}
-              style={{
-                color: optInEnabled ? 'var(--color-accent)' : 'var(--color-text-tertiary)',
-              }}
-            />
-            <span
-              className="text-xs flex-1 text-left"
-              style={{
-                color: optInEnabled ? 'var(--color-accent)' : 'var(--color-text-secondary)',
-              }}
-            >
-              {optInEnabled ? 'Sharing Savings' : 'Share Your Savings'}
-            </span>
-            <span
-              className="text-[9px] px-1.5 py-0.5 rounded-full"
-              style={{
-                background: optInEnabled ? 'var(--color-accent)' : 'var(--color-bg-tertiary, var(--color-bg-secondary))',
-                color: optInEnabled ? 'white' : 'var(--color-text-tertiary)',
-              }}
-            >
-              {optInEnabled ? 'ON' : 'OFF'}
-            </span>
-          </button>
+function MiniStat({
+  icon: Icon,
+  label,
+  value,
+  unit,
+}: {
+  icon: typeof Zap;
+  label: string;
+  value: string;
+  unit?: string;
+}) {
+  return (
+    <div
+      className="rounded-lg px-2.5 py-2"
+      style={{ background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}
+    >
+      <div className="flex items-center gap-1 mb-0.5">
+        <Icon size={10} style={{ color: 'var(--color-accent)' }} />
+        <span className="text-[10px]" style={{ color: 'var(--color-text-tertiary)' }}>
+          {label}
+        </span>
+      </div>
+      <div className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+        {value}
+        {unit && (
+          <span className="text-[10px] font-normal ml-0.5" style={{ color: 'var(--color-text-tertiary)' }}>
+            {unit}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
-          <a
-            href="https://open-jarvis.github.io/OpenJarvis/leaderboard"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 mt-1.5 px-3 py-1.5 text-[11px] rounded-lg transition-colors"
-            style={{ color: 'var(--color-text-tertiary)' }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--color-accent)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--color-text-tertiary)')}
-          >
-            <ExternalLink size={10} />
-            View Leaderboard
-          </a>
+function formatNumber(n: number): string {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
+  return String(n);
+}
+ + savings.local_cost.toFixed(4) : 'Sem medição'}</p>
+          <p className="text-[10px]">Estimativa de energia, não cobrança de API.</p>
         </section>
       </div>
     </div>
