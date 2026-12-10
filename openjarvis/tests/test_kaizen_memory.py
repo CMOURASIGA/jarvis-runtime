@@ -1,0 +1,62 @@
+import json
+import pytest
+from openjarvis.core import kaizen_memory as m
+
+@pytest.fixture
+def isolated(tmp_path,monkeypatch):
+    monkeypatch.setattr(m,"available",lambda:True)
+    monkeypatch.setattr(m.vault,"path",lambda:tmp_path/"workers-ai.dpapi")
+    # Fake codec only for platform-independent behavioral tests. Real DPAPI is tested on Windows.
+    monkeypatch.setattr(m.vault,"crypt",lambda data,decrypt=False:bytes(x^0xA5 for x in data))
+    return tmp_path
+
+def fields(title="Projeto Alfa",content="Gestão de projetos e cronograma",classification="private"):
+    return {"title":title,"content":content,"classification":classification,"source":"Teste sintético"}
+
+def test_lifecycle_scope_retrieval_and_conflict(isolated):
+    r=m.execute("professional","create",fields())["record"]
+    assert m.execute("personal","search",{"query":"gestao"})["hits"]==[]
+    assert m.execute("professional","search",{"query":"gestao"})["hits"][0]["id"]==r["id"]
+    assert m.execute("professional","list",{})["records"]==[r]
+    assert b"Projeto Alfa" not in (isolated/"knowledge-professional.dpapi").read_bytes()
+    with pytest.raises(LookupError):
+        m.execute("personal","delete",{"id":r["id"],"revision":1})
+    updated=m.execute("professional","update",dict(fields(content="Orçamento revisado"),id=r["id"],revision=1))["record"]
+    assert updated["revision"]==2 and updated["id"]==r["id"]
+    assert m.execute("professional","search",{"query":"cronograma"})["hits"]==[]
+    with pytest.raises(RuntimeError):
+        m.execute("professional","delete",{"id":r["id"],"revision":1})
+    assert m.execute("professional","delete",{"id":r["id"],"revision":2})["deleted"]
+    assert not (isolated/"knowledge-professional.dpapi").exists()
+
+def test_validation_and_fail_closed(isolated,monkeypatch):
+    for scope in ("../outside","all",""):
+        with pytest.raises(ValueError):
+            m.execute(scope,"list",{})
+    for bad in (dict(fields(),classification="external"),dict(fields(),content="x"*16001),dict(fields(),send_remote=True),dict(fields(),title=" ")):
+        with pytest.raises(ValueError):
+            m.execute("personal","create",bad)
+    monkeypatch.setattr(m,"available",lambda:False)
+    with pytest.raises(OSError):
+        m.execute("personal","list",{})
+
+def test_classification_does_not_authorize_external_use(isolated):
+    r=m.execute("specialized","create",fields(classification="public"))["record"]
+    assert r["classification"]=="public"
+    assert m.execute("specialized","search",{"query":"cronograma"})["hits"][0]["classification"]=="public"
+    assert not hasattr(m,"send_remote")
+
+def test_route_blocks_cross_origin(isolated):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from openjarvis.server.routes import router
+    app=FastAPI()
+    app.include_router(router)
+    client=TestClient(app,base_url="http://127.0.0.1:8000",client=("127.0.0.1",12345))
+    headers={"origin":"http://localhost:5173","x-kaizen-local":"vault-v1","sec-fetch-site":"same-origin"}
+    url="/v1/kaizen/knowledge/personal/list"
+    assert client.post(url,json={},headers=headers).status_code==200
+    assert client.post(url,json={},headers={**headers,"origin":"https://example.org"}).status_code==403
+    assert client.post(url,json={},headers={**headers,"sec-fetch-site":"cross-site"}).status_code==403
+    assert client.post(url,json={},headers={}).status_code==403
+    assert client.post("/v1/kaizen/knowledge/personal/create",json=fields(),headers=headers).status_code==200

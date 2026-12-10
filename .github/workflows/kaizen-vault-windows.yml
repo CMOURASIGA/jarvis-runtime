@@ -2,7 +2,7 @@ name: Kaizen Windows DPAPI validation
 on:
   push:
     branches: [develop]
-    paths: ['openjarvis/src/openjarvis/core/kaizen_*.py','openjarvis/scripts/test_kaizen_vault_windows.py', 'start-kaizen-cloudflare.ps1', '.github/workflows/kaizen-capacity.yml','.github/workflows/kaizen-vault-windows.yml']
+    paths: ['openjarvis/src/openjarvis/core/kaizen_*.py','openjarvis/scripts/test_kaizen_vault_windows.py', 'openjarvis/scripts/test_kaizen_memory_windows.py', 'start-kaizen-cloudflare.ps1', '.github/workflows/kaizen-capacity.yml','.github/workflows/kaizen-vault-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,3 +18,8 @@ jobs:
         with:
           python-version: '3.13'
       - run: python openjarvis/scripts/test_kaizen_vault_windows.py
+      - run: python -m pip install uv
+      - run: uv sync --extra dev
+        working-directory: openjarvis
+      - run: uv run --no-sync python scripts/test_kaizen_memory_windows.py
+        working-directory: openjarvis
