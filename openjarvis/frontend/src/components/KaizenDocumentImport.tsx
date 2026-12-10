@@ -10,7 +10,7 @@ export function KaizenDocumentImport({scope,onSaved,onBusy,disabled}:{scope:Scop
   if(!file||running.current||disabled||file.size>3*1024*1024||file.size===0)return;
   running.current=true;setBusy(true);onBusy(true);setMsg('');
   try{const data=await readFile(file);if(save){if(!preview||!reviewed||preview.duplicate)return;await knowledgeCall(scope,'document-import',{filename:file.name,data,digest:preview.digest,classification,confirmed:true});reset();setMsg('Documento importado e indexado na memória local.');onSaved();}
-   else{setReviewed(false);setPreview(await knowledgeCall<DocPreview>(scope,'document-preview',{filename:file.name,data}));}
+   else{setReviewed(false);setPreview(null);setPreview(await knowledgeCall<DocPreview>(scope,'document-preview',{filename:file.name,data}));}
   }catch(e){setMsg(e instanceof Error?e.message:'Não foi possível processar o documento.');}
   finally{running.current=false;setBusy(false);onBusy(false);}
  }

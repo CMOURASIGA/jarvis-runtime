@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import zipfile
 from pathlib import PurePath
 from xml.etree import ElementTree as ET
@@ -15,6 +16,7 @@ MAX_CHARS = 120000
 MAX_PAGES = 40
 MAX_XML = 6 * 1024 * 1024
 FORMATS = (".pdf", ".docx", ".txt", ".md")
+_PARSER_LOCK=threading.Lock()
 
 
 def filename(value):
@@ -123,11 +125,15 @@ def preview(name, encoded):
     name=filename(name)
     raw=decode(encoded)
     # Extraction runs in a separate bounded-duration process, with no temporary document files.
+    if not _PARSER_LOCK.acquire(blocking=False):
+        raise ValueError("Outra extração documental está em andamento. Tente novamente.")
     try:
         result=subprocess.run([sys.executable,"-m",__name__,name],input=raw,stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL,timeout=35,check=False)
     except subprocess.TimeoutExpired:
         raise ValueError("Extração interrompida por tempo limite.") from None
+    finally:
+        _PARSER_LOCK.release()
     if result.returncode or len(result.stdout)>1024*1024:
         raise ValueError("Não foi possível extrair o documento com segurança.")
     data=json.loads(result.stdout)
