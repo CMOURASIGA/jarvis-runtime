@@ -1,3 +1,4 @@
+import { mergeImportedConversations } from '../lib/kaizen-conversations';
 import { modelDisplayName } from '../lib/kaizen-navigation';
 import { KaizenModelCenter } from '../components/KaizenModelCenter';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -197,18 +198,17 @@ export function SettingsPage() {
     input.onchange = (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
+      if(file.size>20*1024*1024){window.alert('Arquivo acima do limite de 20 MB.');return;}
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
           const data = JSON.parse(ev.target?.result as string);
           if (data.version === 1 && data.conversations && typeof data.conversations==='object' && !Array.isArray(data.conversations)) {
             if (useAppStore.getState().streamState.isStreaming) {window.alert('Interrompa a geração antes de importar.');return;}
-            const rows=Object.entries(data.conversations);
-            if(!rows.every(([id,c]:[string,any])=>c&&id===c.id&&typeof c.title==='string'&&Array.isArray(c.messages)&&c.messages.every((m:any)=>m&&typeof m.content==='string'&&typeof m.role==='string')))throw Error('Formato inválido');
             if(!window.confirm('Importar as conversas sem sobrescrever as existentes? O histórico importado não terá autorização de envio remoto.'))return;
             const current=JSON.parse(localStorage.getItem('openjarvis-conversations')||'{"version":1,"conversations":{},"activeId":null}');
-            for(const [id,c] of rows as [string,any][]){if(!Object.hasOwn(current.conversations,id)&&!['__proto__','constructor','prototype'].includes(id)){for(const m of c.messages)delete m.publicCloudApproved;current.conversations[id]=c;}}
-            localStorage.setItem('openjarvis-conversations', JSON.stringify(current));
+            const merged=mergeImportedConversations(current,data);
+            localStorage.setItem('openjarvis-conversations', JSON.stringify(merged));
             useAppStore.getState().loadConversations();
             showSaved();
           }

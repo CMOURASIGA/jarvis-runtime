@@ -387,7 +387,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     editConversation: (id, patch) => {
-      if(get().streamState.isStreaming && get().streamState.conversationId===id)return false;
+      if(get().streamState.isStreaming)return false;
       const stored=loadConversations();
       if(!stored.conversations[id])return false;
       stored.conversations[id]=editConversation(stored.conversations[id],patch);

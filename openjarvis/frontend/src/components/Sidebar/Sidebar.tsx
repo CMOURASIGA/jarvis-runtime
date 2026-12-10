@@ -176,7 +176,7 @@ export function Sidebar() {
               <Search size={14} style={{ color: 'var(--color-text-tertiary)' }} />
               <input
                 type="text"
-                placeholder="Buscar conversas..." aria-label="Buscar conversas pelo título"
+                placeholder="Buscar conversas..." aria-label="Buscar conversas pelo título, pasta ou conteúdo"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="flex-1 bg-transparent outline-none text-sm"
