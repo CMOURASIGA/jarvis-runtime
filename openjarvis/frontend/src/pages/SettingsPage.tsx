@@ -1,3 +1,4 @@
+import { KaizenModelCenter } from '../components/KaizenModelCenter';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Palette,
@@ -37,11 +38,6 @@ import {
 } from '../lib/api';
 
 const CLOUD_KEY_STATUS_CHANGED = 'openjarvis-cloud-key-status-changed';
-
-function OllamaModelList() {
- const models = useAppStore(s => s.models);
- return <div className="flex flex-wrap gap-1">{models.length ? models.map(m => <span key={m.id} className="rounded px-2 py-1 text-xs" style={{background:'var(--color-bg-tertiary)'}}>{m.id}</span>) : <span className="text-xs">Nenhum modelo informado pelo servidor</span>}</div>;
-}
 
 function ApiKeyInput({
   keyName,
@@ -146,40 +142,6 @@ function ApiKeyInput({
       {saved && <span className="text-[10px]" style={{ color: 'var(--color-success)' }}>Saved</span>}
       {error && <span className="text-[10px]" style={{ color: 'var(--color-error)' }}>{error}</span>}
     </div>
-  );
-}
-
-function CloudProviderStatus({ label, keyName }: { label: string; keyName: string }) {
-  const [hasKey, setHasKey] = useState(false);
-  const desktopKeyStorage = isTauri();
-
-  const refresh = useCallback(async () => {
-    if (!desktopKeyStorage) {
-      setHasKey(false);
-      return;
-    }
-    try {
-      const status = await getCloudKeyStatus();
-      setHasKey(!!status[keyName]);
-    } catch {
-      setHasKey(false);
-    }
-  }, [desktopKeyStorage, keyName]);
-
-  useEffect(() => {
-    void refresh();
-    window.addEventListener(CLOUD_KEY_STATUS_CHANGED, refresh);
-    return () => window.removeEventListener(CLOUD_KEY_STATUS_CHANGED, refresh);
-  }, [refresh]);
-
-  return (
-    <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-      <span style={{
-        width: 6, height: 6, borderRadius: '50%', display: 'inline-block',
-        background: hasKey ? 'var(--color-success)' : 'var(--color-text-tertiary)',
-      }} />
-      {label}
-    </span>
   );
 }
 
@@ -597,42 +559,8 @@ export function SettingsPage() {
             </SettingRow>
           </Section>
 
-          {/* Models */}
           <Section title="Central de modelos">
-            <SettingRow label="Modelos do servidor" description="Modelos anunciados pela API do Kaizen">
-              <OllamaModelList />
-            </SettingRow>
-            <div className="text-xs mt-2 px-1" style={{ color: 'var(--color-text-tertiary)' }}>
-              Run <code className="px-1 py-0.5 rounded text-[11px]" style={{ background: 'var(--color-bg-tertiary)' }}>ollama pull &lt;model-name&gt;</code> in your terminal to add more models
-            </div>
-            <SettingRow label="Cloud providers" description="Indicador de chave configurada no desktop, não de saldo ou acesso confirmado">
-              <div className="flex flex-wrap gap-3">
-                <CloudProviderStatus label="OpenAI" keyName="OPENAI_API_KEY" />
-                <CloudProviderStatus label="Anthropic" keyName="ANTHROPIC_API_KEY" />
-                <CloudProviderStatus label="Google" keyName="GEMINI_API_KEY" />
-                <CloudProviderStatus label="OpenRouter" keyName="OPENROUTER_API_KEY" />
-                <CloudProviderStatus label="Atlas Cloud" keyName="ATLASCLOUD_API_KEY" />
-              </div>
-            </SettingRow>
-          </Section>
-
-          {/* API Keys */}
-          <Section title="API Keys">
-            <SettingRow label="OpenAI" description="GPT-4, GPT-3.5, etc.">
-              <ApiKeyInput keyName="OPENAI_API_KEY" placeholder="sk-..." />
-            </SettingRow>
-            <SettingRow label="Anthropic" description="Claude models">
-              <ApiKeyInput keyName="ANTHROPIC_API_KEY" placeholder="sk-ant-..." />
-            </SettingRow>
-            <SettingRow label="Google" description="Gemini models">
-              <ApiKeyInput keyName="GEMINI_API_KEY" placeholder="AI..." />
-            </SettingRow>
-            <SettingRow label="OpenRouter" description="Multi-provider routing">
-              <ApiKeyInput keyName="OPENROUTER_API_KEY" placeholder="sk-or-..." />
-            </SettingRow>
-            <SettingRow label="Atlas Cloud" description="Models routed through Atlas Cloud">
-              <ApiKeyInput keyName="ATLASCLOUD_API_KEY" placeholder="Atlas Cloud API key" />
-            </SettingRow>
+            <KaizenModelCenter />
           </Section>
 
           {/* Tools */}

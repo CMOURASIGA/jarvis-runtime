@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
 
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.types import Message, Role, ToolCall
@@ -160,6 +160,48 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
 async def kaizen_capacity():
     from openjarvis.core.kaizen_capacity import snapshot
     return snapshot()
+
+
+def _kaizen_vault_guard(request: Request):
+    # Only the loopback browser UI, not arbitrary origins or remote deployments.
+    if (request.client is None or request.client.host not in ("127.0.0.1","::1") or
+        request.headers.get("host") not in ("127.0.0.1:8000","localhost:8000") or
+        request.headers.get("x-kaizen-local") != "vault-v1" or
+        request.headers.get("origin") not in ("http://localhost:5173","http://127.0.0.1:5173","http://localhost:8000","http://127.0.0.1:8000",None) or
+        request.headers.get("sec-fetch-site") not in ("same-origin",None) or
+        (request.method != "GET" and request.headers.get("origin") is None)):
+        raise HTTPException(status_code=403,detail="Acesso ao cofre restrito à interface local.")
+
+
+@router.get("/v1/kaizen/credentials")
+async def kaizen_vault_status(request: Request):
+    from openjarvis.core.kaizen_cloudflare import vault_status
+    _kaizen_vault_guard(request)
+    return JSONResponse(await asyncio.to_thread(vault_status),headers={"Cache-Control":"no-store"})
+
+
+@router.post("/v1/kaizen/credentials/{action}")
+async def kaizen_vault_action(action: str, request: Request):
+    from openjarvis.core.kaizen_cloudflare import manage_vault, CloudflareError
+    _kaizen_vault_guard(request)
+    try:
+        if request.headers.get("content-type","").split(";")[0] != "application/json":
+            raise CloudflareError(415,"Formato inválido.")
+        raw=bytearray()
+        async for chunk in request.stream():
+            if len(raw)+len(chunk)>2048:
+                raise CloudflareError(413,"Solicitação acima do limite.")
+            raw.extend(chunk)
+        import json
+        body=json.loads(raw)
+        if not isinstance(body,dict):
+            raise CloudflareError(400,"Solicitação inválida.")
+        result=await asyncio.to_thread(manage_vault,action,body)
+        return JSONResponse(result,headers={"Cache-Control":"no-store"})
+    except CloudflareError as exc:
+        return JSONResponse({"detail":str(exc)},status_code=exc.status,headers={"Cache-Control":"no-store"})
+    except (ValueError,TypeError):
+        return JSONResponse({"detail":"Solicitação inválida."},status_code=400,headers={"Cache-Control":"no-store"})
 
 
 @router.get("/v1/kaizen/cloudflare/status")

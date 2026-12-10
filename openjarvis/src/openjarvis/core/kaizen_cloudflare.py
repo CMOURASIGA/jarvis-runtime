@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from openjarvis.core.kaizen_capacity import enabled as local_profile
-from openjarvis.core import kaizen_budget as budget
+from openjarvis.core import kaizen_budget as budget, kaizen_vault as vault
 from openjarvis.core.kaizen_public_search import search, requires_research
 
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
@@ -24,6 +24,11 @@ class CloudflareError(Exception):
         self.status = status
 
 def credentials() -> tuple[str, str] | None:
+    if vault.enabled():
+        try:
+            return vault.load()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
     account = os.environ.get("KAIZEN_CF_ACCOUNT_ID", "").strip()
     token = os.environ.get("KAIZEN_CF_TOKEN", "").strip()
     if (local_profile() and os.environ.get("KAIZEN_CF_FREE_CONFIRMED") == "1"
@@ -55,12 +60,12 @@ def ask(prompt: str, *, consent: bool, transport=None, history=None, research=Fa
             len(m["content"]) > 4000 for m in history) or
         sum(len(m["content"]) for m in history) > 10000):
         raise CloudflareError(400, "Contexto público inválido ou acima do limite.")
-    keys = credentials()
-    if keys is None:
-        raise CloudflareError(503, "Cloudflare não configurada no perfil gratuito autorizado.")
     if not _LOCK.acquire(blocking=False):
         raise CloudflareError(429, "Já existe uma solicitação remota em andamento.")
     try:
+        keys = credentials()
+        if keys is None:
+            raise CloudflareError(503, "Cloudflare não configurada no perfil gratuito autorizado.")
         if _attempts >= MAX_ATTEMPTS:
             raise CloudflareError(429, "Limite preventivo desta sessão atingido. Confira a franquia no painel Cloudflare.")
         account, token = keys
@@ -129,5 +134,69 @@ def ask(prompt: str, *, consent: bool, transport=None, history=None, research=Fa
             raise
         except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
             raise CloudflareError(502, "Falha de comunicação com a Cloudflare. Nenhuma repetição automática foi feita.") from None
+    finally:
+        _LOCK.release()
+
+def vault_status():
+    state={"manageable": vault.enabled() and vault.available(), "configured": credentials() is not None,
+           "storage": "windows_dpapi" if vault.enabled() else "session", "model": MODEL}
+    if state["manageable"]:
+        try:
+            state["vault_error"] = False
+            vault.load()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            state["vault_error"] = True
+    return state
+
+def verify_metadata(account, token, transport=None):
+    # Metadata only: no inference, no prompt, no retry, no new billing scope.
+    try:
+        with httpx.Client(timeout=15, follow_redirects=False, trust_env=False, transport=transport) as client:
+            r=client.get(f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/models/search",
+                         params={"search":MODEL,"per_page":20}, headers={"Authorization":f"Bearer {token}"})
+        if r.status_code in (401,403):
+            raise CloudflareError(403,"Credencial recusada ou sem permissão de leitura.")
+        if r.status_code != 200 or r.json().get("success") is not True:
+            raise CloudflareError(502,"Não foi possível validar o catálogo Cloudflare.")
+        rows=r.json().get("result",[])
+        if not isinstance(rows,list) or not any(isinstance(row,dict) and row.get("name")==MODEL for row in rows):
+            raise CloudflareError(502,"Modelo homologado não confirmado no catálogo.")
+    except CloudflareError:
+        raise
+    except (httpx.HTTPError,ValueError,TypeError,AttributeError):
+        raise CloudflareError(502,"Falha na consulta de metadados Cloudflare.") from None
+
+def manage_vault(action, body, transport=None):
+    if not vault.enabled() or not vault.available():
+        raise CloudflareError(403,"Gerenciamento disponível apenas no perfil local Windows com cofre habilitado.")
+    if not _LOCK.acquire(blocking=False):
+        raise CloudflareError(409,"Aguarde a conclusão da solicitação remota.")
+    try:
+        if action=="save":
+            if set(body)!={"account","token","free_confirmed","metadata_consent"} or body["free_confirmed"] is not True or body["metadata_consent"] is not True:
+                raise CloudflareError(400,"Confirme o plano Free e autorize a consulta de metadados.")
+            account,token=vault.validate(body["account"],body["token"])
+            verify_metadata(account,token,transport=transport)
+            vault.save(account,token)
+        elif action=="test":
+            if body!={"metadata_consent":True}:
+                raise CloudflareError(400,"Autorize a consulta de metadados.")
+            keys=vault.load()
+            if not keys:
+                raise CloudflareError(404,"Nenhuma credencial armazenada.")
+            verify_metadata(*keys,transport=transport)
+        elif action=="remove":
+            if body!={"confirm_remove":True}:
+                raise CloudflareError(400,"Confirme a remoção local.")
+            vault.remove()
+        else:
+            raise CloudflareError(400,"Operação inválida.")
+        return {**vault_status(),"metadata_verified":action in ("save","test")}
+    except CloudflareError:
+        raise
+    except ValueError:
+        raise CloudflareError(400,"Credencial ou cofre inválido.") from None
+    except (OSError,KeyError,TypeError,AttributeError):
+        raise CloudflareError(500,"Não foi possível acessar o cofre local.") from None
     finally:
         _LOCK.release()

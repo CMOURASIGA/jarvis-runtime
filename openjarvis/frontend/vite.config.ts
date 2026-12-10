@@ -66,6 +66,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // Credential operations never follow a configurable remote API target.
+      '/v1/kaizen/credentials': {target:'http://127.0.0.1:8000',changeOrigin:true},
       // ws: true is required for the /v1/agents/events WebSocket. Without it
       // Vite proxies the HTTP request but not the upgrade, so the socket never
       // opens — no error, no close event, just silence — and every live agent
