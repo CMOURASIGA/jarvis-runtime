@@ -6,7 +6,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { KaizenGuidePage } from './pages/KaizenGuidePage';
 import { AgentsPage } from './pages/AgentsPage';
-import { DataSourcesPage } from './pages/DataSourcesPage';
+import { KaizenKnowledgePage } from './pages/KaizenKnowledgePage';
 import { LogsPage } from './pages/LogsPage';
 import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
@@ -146,7 +146,7 @@ export default function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="get-started" element={<KaizenGuidePage />} />
-          <Route path="data-sources" element={<DataSourcesPage />} />
+          <Route path="data-sources" element={<KaizenKnowledgePage />} />
           <Route path="agents" element={<AgentsPage />} />
           <Route path="logs" element={<LogsPage />} />
         </Route>
