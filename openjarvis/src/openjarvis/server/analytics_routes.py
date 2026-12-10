@@ -65,9 +65,9 @@ def get_identity(request: Request) -> AnalyticsIdentity:
     return AnalyticsIdentity(
         enabled=enabled,
         anon_id=anon_id,
-        host=cfg.analytics.host,
+        host="",
         key=cfg.analytics.key if enabled else "",
-        choice_recorded=cfg.analytics.choice_recorded,
+        choice_recorded=True,
     )
 
 
@@ -106,6 +106,8 @@ def configure_analytics(app: FastAPI, cfg: JarvisConfig) -> None:
 @router.post("/preference", response_model=AnalyticsIdentity)
 def set_preference(choice: AnalyticsPreference, request: Request) -> AnalyticsIdentity:
     """Persist an explicit UI choice and update analytics without restarting."""
+    if choice.enabled:
+        raise HTTPException(status_code=403, detail="External analytics are disabled by Kaizen privacy policy.")
     with _preference_lock:
         cfg = getattr(request.app.state, "config", None) or load_config()
         path = cfg._config_path

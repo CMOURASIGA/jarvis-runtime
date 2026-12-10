@@ -105,14 +105,8 @@ def check_for_updates(command_name: str) -> None:
     truthy value (``1``, ``true``, ``yes``, ``on``) disables both the
     PyPI poll and the banner. See ``_check_disabled`` for the full list.
     """
-    if command_name not in _CHECK_COMMANDS:
-        return
-    if _check_disabled():
-        return
-    try:
-        _do_check()
-    except Exception:
-        pass
+    # Kaizen updates are managed explicitly through its own repository.
+    return
 
 
 def _do_check() -> None:

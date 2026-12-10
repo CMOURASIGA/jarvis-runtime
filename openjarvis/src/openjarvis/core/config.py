@@ -1191,7 +1191,7 @@ class ServerConfig:
 class TelemetryConfig:
     """Telemetry persistence settings."""
 
-    enabled: bool = True
+    enabled: bool = False
     db_path: str = field(default_factory=lambda: str(get_config_dir() / "telemetry.db"))
     gpu_metrics: bool = False
     gpu_poll_interval_ms: int = 50
@@ -1223,8 +1223,8 @@ class AnalyticsConfig:
 
     enabled: bool = False
     choice_recorded: bool = False
-    host: str = "https://34.231.106.201.sslip.io"
-    key: str = "phc_ysKu72QaxzYNmDpHFcesD2ZZAe68zkdWJEKoYYkc5e3n"
+    host: str = ""
+    key: str = ""
     anon_id_path: str = field(default_factory=lambda: str(get_config_dir() / "anon_id"))
     flush_interval_seconds: int = 30
     flush_at_size: int = 100
@@ -2170,6 +2170,14 @@ def load_config(path: Optional[Path] = None) -> JarvisConfig:
     if not config_path.exists() and cfg.security.profile:
         apply_security_profile(cfg.security, cfg.server)
 
+    # Kaizen privacy policy: legacy settings cannot enable external analytics or performance sampling.
+    cfg.analytics.enabled = False
+    cfg.analytics.choice_recorded = True
+    cfg.analytics.host = ""
+    cfg.analytics.key = ""
+    cfg.telemetry.enabled = False
+    cfg.telemetry.gpu_metrics = False
+    cfg.telemetry.allow_energy_estimates = False
     return cfg
 
 
