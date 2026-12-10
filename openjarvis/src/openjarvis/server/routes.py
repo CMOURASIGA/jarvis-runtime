@@ -217,7 +217,7 @@ async def kaizen_knowledge(scope: str, action: str, request: Request):
             return JSONResponse({"detail":"Formato inválido."},status_code=415,headers=headers)
         raw=bytearray()
         async for chunk in request.stream():
-            if len(raw)+len(chunk)>131072:
+            if len(raw)+len(chunk)>(4300000 if action in ("document-preview","document-import") else 131072):
                 return JSONResponse({"detail":"Solicitação acima do limite."},status_code=413,headers=headers)
             raw.extend(chunk)
         import json
@@ -230,10 +230,10 @@ async def kaizen_knowledge(scope: str, action: str, request: Request):
         return JSONResponse({"detail":str(exc)},status_code=exc.status,headers=headers)
     except LookupError:
         return JSONResponse({"detail":"Registro não encontrado."},status_code=404,headers=headers)
-    except RuntimeError:
-        return JSONResponse({"detail":"Conflito de revisão. Atualize a lista."},status_code=409,headers=headers)
-    except (ValueError,TypeError):
-        return JSONResponse({"detail":"Dados inválidos ou limite excedido."},status_code=400,headers=headers)
+    except RuntimeError as exc:
+        return JSONResponse({"detail":str(exc)},status_code=409,headers=headers)
+    except (ValueError,TypeError) as exc:
+        return JSONResponse({"detail":str(exc) if isinstance(exc,ValueError) and action.startswith("document-") else "Dados inválidos ou limite excedido."},status_code=400,headers=headers)
     except (OSError,KeyError,AttributeError):
         return JSONResponse({"detail":"Não foi possível acessar a memória local protegida."},status_code=503,headers=headers)
 
