@@ -6,14 +6,15 @@ import { StreamingDots } from './StreamingDots';
 import { useAppStore } from '../../lib/store';
 import { shouldAutoplayFinishedReply, useTtsStore } from '../../lib/tts';
 import { stripThinkTags } from '../../lib/message-text';
-import { Sparkles, PanelRightOpen, PanelRightClose, Database, MessageSquare, X } from 'lucide-react';
+import { PanelRightOpen, PanelRightClose, Database, X } from 'lucide-react';
+import './kaizen.css';
 import { listConnectors } from '../../lib/connectors-api';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 12) return 'Bom dia';
+  if (hour < 18) return 'Boa tarde';
+  return 'Boa noite';
 }
 
 export function ChatArea() {
@@ -131,11 +132,20 @@ export function ChatArea() {
   const isEmpty = messages.length === 0 && !isCurrentChatStreaming;
 
   const PanelIcon = systemPanelOpen ? PanelRightClose : PanelRightOpen;
+  const ttsState = useTtsStore((s) => s.state);
+  const selectedModel = useAppStore((s) => s.selectedModel);
+  const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
+  const speechEnabled = useAppStore((s) => s.settings.speechEnabled);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const status = ttsState === 'speaking' ? 'Falando' : ttsState === 'loading' || isCurrentChatStreaming ? 'Processando' : selectedModel ? 'Pronto para conversar' : 'Selecione um modelo';
+  const orbState = ttsState === 'speaking' ? 'speaking' : isCurrentChatStreaming || ttsState === 'loading' ? 'thinking' : 'idle';
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="kaizen-chat flex flex-col h-full" data-orb-state={orbState}>
       {/* Toggle bar */}
-      <div className="flex items-center justify-end px-3 py-1.5 shrink-0">
+      <div className="kaizen-top flex items-center justify-end px-3 py-1.5 shrink-0">
+        <div className="kaizen-brand"><span>KAIZEN</span><small>CONSULT SERVICES</small></div>
+        <button type="button" className="kaizen-control" onClick={() => setCommandPaletteOpen(true)} aria-label="Selecionar modelo de inteligência artificial">Modelo</button>
         <button
           onClick={toggleSystemPanel}
           className="p-1.5 rounded-md transition-colors cursor-pointer"
@@ -147,7 +157,7 @@ export function ChatArea() {
       </div>
 
       {/* Data sources banner */}
-      {hasConnectedSources === false && !bannerDismissed && (
+      {!isEmpty && hasConnectedSources === false && !bannerDismissed && (
         <div
           className="mx-4 mb-2 flex items-center gap-3 px-4 py-3 rounded-lg text-sm shrink-0"
           style={{
@@ -157,14 +167,14 @@ export function ChatArea() {
         >
           <Database size={16} style={{ color: 'var(--color-accent)', flexShrink: 0 }} />
           <span style={{ color: 'var(--color-text-secondary)', flex: 1 }}>
-            Connect your data sources (Gmail, iMessage, Slack, etc.) to get personalized answers.
+            Conecte fontes de dados autorizadas para personalizar as respostas.
           </span>
           <button
             onClick={() => navigate('/data-sources')}
             className="px-3 py-1 rounded text-xs font-medium cursor-pointer"
             style={{ background: 'var(--color-accent)', color: 'var(--color-on-accent)', border: 'none' }}
           >
-            Connect
+            Conectar
           </button>
           <button
             onClick={() => setBannerDismissed(true)}
@@ -181,54 +191,19 @@ export function ChatArea() {
         className="flex-1 overflow-y-auto"
       >
         {isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-full px-4">
-            <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4"
-              style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}
-            >
-              <Sparkles size={24} />
-            </div>
-            <h2 className="text-xl font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
-              {getGreeting()}
-            </h2>
-            <p className="text-sm text-center max-w-sm mb-6" style={{ color: 'var(--color-text-secondary)' }}>
-              Ask anything. Your AI runs locally — private, fast, and always available.
-            </p>
-
-            {/* Quick action hints */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => navigate('/data-sources')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs cursor-pointer transition-colors"
-                style={{
-                  background: 'var(--color-bg-secondary)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text-secondary)',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-              >
-                <Database size={14} style={{ color: 'var(--color-accent)' }} />
-                Connect Data Sources
-              </button>
-              <button
-                onClick={() => { navigate('/data-sources'); setTimeout(() => window.dispatchEvent(new CustomEvent('switch-tab', { detail: 'messaging' })), 100); }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs cursor-pointer transition-colors"
-                style={{
-                  background: 'var(--color-bg-secondary)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text-secondary)',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-              >
-                <MessageSquare size={14} style={{ color: 'var(--color-accent)' }} />
-                Set Up Messaging Channels
-              </button>
+          <div className="kaizen-welcome">
+            <div className="kaizen-orb" aria-hidden="true"><i/><i/><i/><span className="kaizen-core"><svg viewBox="0 0 100 48"><path d="M2 24H19L26 14L34 35L43 5L51 43L59 10L67 31L75 18L82 24H98" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg></span></div>
+            <span className="kaizen-status" role="status">{status}</span>
+            <h2>{getGreeting()}.</h2>
+            <p>Como posso ajudar?</p>
+            <div className="kaizen-options">
+              <button type="button" className="kaizen-control" onClick={() => updateSettings({ speechEnabled: !speechEnabled })} aria-pressed={speechEnabled}>{speechEnabled ? 'Microfone ativado' : 'Ativar microfone'}</button>
+              <button type="button" className="kaizen-control" onClick={() => updateSettings({ voiceOutputEnabled: !voiceOutputEnabled, voiceAutoplay: !voiceOutputEnabled })} aria-pressed={voiceOutputEnabled}>{voiceOutputEnabled ? 'Voz ativada' : 'Ativar voz'}</button>
             </div>
           </div>
         ) : (
           <div className="max-w-[var(--chat-max-width)] mx-auto px-4 py-6">
+            <div className="kaizen-live"><div className="kaizen-orb kaizen-orb-mini" aria-hidden="true"><i/><i/><i/><span className="kaizen-core"/></div><span role="status">{status}</span></div>
             {messages.map((msg, i) => {
               const isLastAssistant =
                 i === messages.length - 1 && msg.role === 'assistant';

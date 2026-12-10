@@ -25,9 +25,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'OpenJarvis',
-        short_name: 'Jarvis',
-        description: 'On-device AI assistant',
+        name: 'Kaizen | Consult Services',
+        short_name: 'Kaizen',
+        description: 'Assistente pessoal de inteligência artificial',
         theme_color: '#161618',
         background_color: '#161618',
         display: 'standalone',
