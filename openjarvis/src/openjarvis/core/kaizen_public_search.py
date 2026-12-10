@@ -2,9 +2,14 @@
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 import re
+import unicodedata
 import httpx
 
 SEARCH_URL = "https://api.you.com/v1/agents/search"
+
+def requires_research(prompt):
+    s = "".join(c for c in unicodedata.normalize("NFD", prompt.lower()) if not unicodedata.combining(c))
+    return bool(re.search(r"\b(pesquis\w*|noticias?|atualizad\w*|mais recent\w*|em tempo real|hoje|ontem|vigent\w*|legislacao|lei[s]?|decreto[s]?|portaria[s]?|tributari\w*|receita federal|simples nacional|imposto[s]?|ibs|cbs|links? oficiais|fontes oficiais)\b", s))
 
 def official_topic(prompt):
     return bool(re.search(r"\b(tribut[aá]ri\w*|receita federal|simples nacional|imposto[s]?|legisla[cç][aã]o brasileira|ibs|cbs)\b", prompt, re.I))
@@ -22,7 +27,8 @@ def official(url):
 
 def search(prompt, transport=None):
     restricted = official_topic(prompt)
-    query = prompt[:1000] + (" site:gov.br" if restricted else "")
+    legal = bool(re.search(r"\b(leis? complementares?|leis? complementar|plp|legisla[cç][aã]o|decreto[s]?)\b", prompt, re.I))
+    query = prompt[:1000] + (" site:planalto.gov.br" if restricted and legal else " site:gov.br" if restricted else "")
     with httpx.Client(timeout=25, follow_redirects=False, trust_env=False, transport=transport) as client:
         response = client.get(SEARCH_URL, params={"query":query,"count":6},
             headers={"Accept":"application/json","User-Agent":"Kaizen/1.0"})

@@ -86,3 +86,16 @@ def test_persistent_daily_cap(configured, monkeypatch):
     assert cf.budget.reserve("a"*32)
     assert cf.budget.reserve("a"*32) is None
     assert cf.budget.read("a"*32)["daily_attempts"] == 1
+
+def test_legal_question_must_not_use_unverified_model(configured):
+    with pytest.raises(cf.CloudflareError,match="exige pesquisa"):
+        cf.ask("Quais leis complementares regulamentam a reforma tributária?",consent=True)
+    assert cf.budget.read("a"*32)["daily_attempts"] == 0
+
+def test_legal_search_uses_primary_domain(configured):
+    from openjarvis.core.kaizen_public_search import search
+    def handler(req):
+        assert "site:planalto.gov.br" in req.url.params["query"]
+        return httpx.Response(200,json={"results":{"web":[{"url":"https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm","title":"Lei","snippets":["Texto de teste"]}]}})
+    sources, _, _ = search("Quais leis complementares regulamentam a reforma tributária?",transport=httpx.MockTransport(handler))
+    assert len(sources) == 1

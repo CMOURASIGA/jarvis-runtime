@@ -3,7 +3,7 @@ import { Send, Square, Paperclip, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore, generateId } from '../../lib/store';
 import { streamChat, streamResearch } from '../../lib/sse';
-import { isCloudflareModel } from '../../lib/kaizen-cloudflare';
+import { isCloudflareModel, requiresPublicResearch, refersToPrevious, isSystemPanelCommand, approvedPublicHistory } from '../../lib/kaizen-cloudflare';
 import { fetchSavings } from '../../lib/api';
 import { listConnectors, getSyncStatus } from '../../lib/connectors-api';
 import { serializeToolCallArguments } from '../../lib/tool-call';
@@ -180,6 +180,12 @@ export function InputArea() {
   const sendMessage = useCallback(async () => {
     const content = input.trim();
     if (!content || streamState.isStreaming) return;
+    if (isSystemPanelCommand(content)) {
+      useAppStore.getState().setSystemPanelOpen(true);
+      setInput('');
+      toast.success('Painel Sistema aberto localmente, sem consumo de IA.');
+      return;
+    }
     if (!selectedModel) {
       toast.error('Pick a model first (⌘K)');
       return;
@@ -187,24 +193,20 @@ export function InputArea() {
 
     const remoteRequest = isCloudflareModel(selectedModel);
     let publicHistory: Array<{role:string;content:string}> = [];
-    const researchRequested = remoteRequest && (publicResearch || /\b(pesquis\w*|not[ií]cias|atualizad\w*|mais recent\w*|em tempo real)\b/i.test(content));
+    const researchRequested = remoteRequest && (publicResearch || requiresPublicResearch(content));
     if (remoteRequest) {
       if (deepResearch) { toast.error('Pesquisa e agentes indisponíveis no piloto remoto.'); return; }
       if (content.length > 4000) { toast.error('Limite de 4.000 caracteres para pergunta pública.'); return; }
-      if (includePublicContext) {
-        const prev = useAppStore.getState().messages;
-        const pairs: Array<{role:string;content:string}> = [];
-        for (let i=0; i+1<prev.length; i++) {
-          const u=prev[i], a=prev[i+1];
-          if (u.role==='user' && u.publicCloudApproved && a.role==='assistant' && a.telemetry?.engine==='cloudflare' && a.usage?.total_tokens && u.content.length<=2000 && a.content.length<=2000) {
-            pairs.push({role:'user',content:u.content},{role:'assistant',content:a.content});
-          }
+      const followUp = refersToPrevious(content);
+      if (includePublicContext || followUp) {
+        publicHistory = approvedPublicHistory(useAppStore.getState().messages);
+        if (!publicHistory.length) {
+          toast.error('Não há contexto público autorizado nesta conversa. Abra a conversa anterior ou reformule a pergunta completa.');
+          return;
         }
-        publicHistory = pairs.slice(-4);
-        if (publicHistory.reduce((n,m)=>n+m.content.length,0)>6000) publicHistory=publicHistory.slice(-2);
       }
       const preview = publicHistory.map(m => m.role + ': ' + m.content).join('\n\n');
-      if (!window.confirm('Confirme que a pergunta abaixo e o contexto exibido são públicos, sem dados pessoais ou sigilosos. Envio para Cloudflare' + (researchRequested ? ' e pesquisa da pergunta no You.com (sem histórico).' : '.') + '\n\nPergunta: ' + content + (preview ? '\n\nContexto a enviar:\n'+preview : '\n\nSem histórico.'))) return;
+      if (!window.confirm('Confirme que a pergunta abaixo e o contexto exibido são públicos, sem dados pessoais ou sigilosos. Envio para Cloudflare' + (researchRequested ? ' e pesquisa da pergunta no You.com (sem histórico).' : '.') + '\n\nPergunta: ' + content + (preview ? '\n\nContexto a enviar:\n'+preview : '\n\nSem histórico.'))) { toast.info('Envio cancelado. Nenhuma solicitação foi enviada.'); return; }
     }
     setInput('');
 
@@ -659,7 +661,7 @@ export function InputArea() {
             />
             <button
               onClick={sendMessage}
-              disabled={streamState.isStreaming || !input.trim() || modelLoading || !selectedModel}
+              disabled={streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input))}
               title={selectedModel ? 'Enviar mensagem' : 'Selecione um modelo'}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{
