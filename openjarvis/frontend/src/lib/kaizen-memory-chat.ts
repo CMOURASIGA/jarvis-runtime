@@ -1,6 +1,6 @@
 export type Scope='personal'|'professional'|'specialized';
 export const scopes=[{id:'personal',label:'Pessoal'},{id:'professional',label:'Profissional'},{id:'specialized',label:'Especializado'}] as const;
-export type MemoryDraft={scope:Scope;mode:'lookup'|'save'|'public';text:string};
+export type MemoryDraft={scope:Scope;mode:'lookup'|'save'|'public';text:string;learningKind?:'correction'|'preference'|'lesson'|'knowledge';learningTitle?:string};
 export type Hit={id:string;title:string;classification:'private'|'public';source:string;excerpt:string;offset:number;score:number;revision?:number;locator?:string;document?:string;match?:'content'|'title';matched_terms?:string[]};
 export type Preview={query:string;context:string;hits:Hit[];digest:string};
 export function memoryCommand(input:string):MemoryDraft|null{
@@ -20,4 +20,16 @@ export async function knowledgeCall<T>(scope:Scope,action:string,body:object,sig
  const data=await r.json();
  if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Operação indisponível.');
  return data as T;
+}
+
+/** Conservative, local-only hints. Never writes or sends anything. */
+export function learningHint(input:string):MemoryDraft|null{
+ const value=input.trim();
+ if(value.length<12||value.length>500||/[\r\n]/.test(value))return null;
+ const normalized=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/\b(?:senha|token|segredo|cpf|password|api[_ -]?key|credencial)\b|https?:\/\/|\S+@\S+/.test(normalized))return null;
+ const match=normalized.match(/^(?:(?:kaizen)[, ]+)?(eu prefiro|minha preferencia e|corrigindo|correcao|licao aprendida)\s*[:,-]?\s+\S/);
+ if(!match)return null;
+ const kind=match[1].includes('pref')?'preference':match[1]==='licao aprendida'?'lesson':'correction';
+ return {scope:'personal',mode:'save',text:value,learningKind:kind,learningTitle:kind==='preference'?'Preferência identificada':kind==='lesson'?'Lição aprendida':'Correção identificada'};
 }
