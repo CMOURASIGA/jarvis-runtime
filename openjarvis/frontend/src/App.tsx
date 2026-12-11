@@ -1,37 +1,29 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { Routes, Route } from 'react-router';
+import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
+import { Routes, Route, Link } from 'react-router';
 import { Layout } from './components/Layout';
 import { ChatPage } from './pages/ChatPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { KaizenGuidePage } from './pages/KaizenGuidePage';
-import { KaizenAutomationsPage } from './pages/KaizenAutomationsPage';
-import { KaizenTasksPage } from './pages/KaizenTasksPage';
-import { KaizenAgentsPage } from './pages/KaizenAgentsPage';
-import { KaizenKnowledgePage } from './pages/KaizenKnowledgePage';
-import { LogsPage } from './pages/LogsPage';
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const KaizenGuidePage = lazy(() => import('./pages/KaizenGuidePage').then(m => ({ default: m.KaizenGuidePage })));
+const KaizenAutomationsPage = lazy(() => import('./pages/KaizenAutomationsPage').then(m => ({ default: m.KaizenAutomationsPage })));
+const KaizenTasksPage = lazy(() => import('./pages/KaizenTasksPage').then(m => ({ default: m.KaizenTasksPage })));
+const KaizenAgentsPage = lazy(() => import('./pages/KaizenAgentsPage').then(m => ({ default: m.KaizenAgentsPage })));
+const KaizenKnowledgePage = lazy(() => import('./pages/KaizenKnowledgePage').then(m => ({ default: m.KaizenKnowledgePage })));
+const LogsPage = lazy(() => import('./pages/LogsPage').then(m => ({ default: m.LogsPage })));
 import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
 import { useAppStore } from './lib/store';
 import { fetchModels, fetchServerInfo, fetchSavings, isTauri } from './lib/api';
-import { track, hashId } from './lib/analytics';
+import { toast } from 'sonner';
 
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
   const handleSetupReady = useCallback(() => {
     setSetupDone(true);
-    // Only fire once per install — guard against setup screen re-appearing
-    // on reinstalls or dev reloads.
-    if (!localStorage.getItem('oj-setup-completed')) {
-      localStorage.setItem('oj-setup-completed', '1');
-      track('setup_completed', { preset: 'default' });
-    }
   }, []);
-  const prevModelRef = useRef<string>('');
   const setModels = useAppStore((s) => s.setModels);
   const setModelsLoading = useAppStore((s) => s.setModelsLoading);
-  const selectedModel = useAppStore((s) => s.selectedModel);
   const setServerInfo = useAppStore((s) => s.setServerInfo);
   const settings = useAppStore((s) => s.settings);
   const commandPaletteOpen = useAppStore((s) => s.commandPaletteOpen);
@@ -49,9 +41,11 @@ export default function App() {
   const importOverlay = useAppStore((s) => s.importOverlayConversation);
   useEffect(() => {
     if (!isTauri()) return;
-    importOverlay();
-    const interval = setInterval(importOverlay, 5000);
-    return () => clearInterval(interval);
+    const refresh = () => { if (!document.hidden) importOverlay(); };
+    refresh();
+    const interval = setInterval(refresh, 5000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', refresh); };
   }, [importOverlay]);
 
   // Wait for desktop setup so a startup request cannot clear the models
@@ -65,7 +59,7 @@ export default function App() {
         if (!cancelled) setModels(m);
       })
       // Preserve models already loaded by setup if this refresh fails.
-      .catch(() => {})
+      .catch(() => { if (!cancelled) toast.error('Não foi possível atualizar os modelos. Verifique a conexão local.'); })
       .finally(() => {
         if (!cancelled) setModelsLoading(false);
       });
@@ -78,43 +72,19 @@ export default function App() {
     fetchServerInfo().then(setServerInfo).catch(() => {});
   }, [setupDone, setServerInfo]);
 
-  // Fire model_changed when the user switches models. First mount is
-  // not a "change" — only emit when both prev and current are real and
-  // differ.
-  useEffect(() => {
-    const prev = prevModelRef.current;
-    const curr = selectedModel || '';
-    prevModelRef.current = curr;
-    if (!prev || !curr || prev === curr) return;
-    void (async () => {
-      const [fromHash, toHash] = await Promise.all([
-        hashId(prev),
-        hashId(curr),
-      ]);
-      track('model_changed', {
-        from_model_hash: fromHash,
-        to_model_hash: toHash,
-      });
-    })();
-  }, [selectedModel]);
-
-  // app_opened — one-shot per app launch, fires after analytics has had
-  // a chance to initialize. platform + version are super-properties
-  // registered in analytics.ts initAnalytics, so no per-call props needed.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      track('app_opened', {});
-    }, 500);
-    return () => clearTimeout(t);
-  }, []);
-
   const setSavings = useAppStore(s => s.setSavings);
   useEffect(() => {
     if (!setupDone) return;
-    const refresh = () => { void fetchSavings().then(setSavings).catch(() => {}); };
+    let pending = false;
+    const refresh = () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      void fetchSavings().then(setSavings).catch(() => {}).finally(() => { pending = false; });
+    };
     refresh();
     const timer = setInterval(refresh, 30000);
-    return () => clearInterval(timer);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [setupDone, setSavings]);
 
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
@@ -142,6 +112,7 @@ export default function App() {
 
   return (
     <>
+      <Suspense fallback={<div role="status" className="p-6 text-sm" style={{color:'var(--color-text-secondary)'}}>Carregando Kaizen…</div>}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<ChatPage />} />
@@ -153,8 +124,10 @@ export default function App() {
           <Route path="tasks" element={<KaizenTasksPage />} />
           <Route path="agents" element={<KaizenAgentsPage />} />
           <Route path="logs" element={<LogsPage />} />
+          <Route path="*" element={<section className="p-6"><h1 className="text-xl font-semibold">Página não encontrada</h1><Link className="underline" to="/">Voltar à conversa</Link></section>} />
         </Route>
       </Routes>
+      </Suspense>
       <Toaster position="bottom-right" />
       {commandPaletteOpen && <CommandPalette />}
     </>
