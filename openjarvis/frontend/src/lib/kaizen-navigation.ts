@@ -3,6 +3,7 @@ export const KAIZEN_SECTIONS = [
   {path:'/tasks', label:'Tarefas', group:'Uso diário', description:'Atividades, prioridades, prazos e responsáveis.', status:'Piloto local'},
   {path:'/dashboard', label:'Painel técnico', group:'Gestão e diagnóstico', description:'Indicadores locais de energia, custo e rastreamento.', status:'Em avaliação'},
   {path:'/data-sources', label:'Fontes de dados', group:'Conhecimento e automação', description:'Memória manual e consulta local de conhecimento por contexto.', status:'Piloto local em homologação'},
+  {path:'/automations', label:'Automações', group:'Conhecimento e automação', description:'Lembretes e acompanhamento local de tarefas.', status:'Piloto local'},
   {path:'/agents', label:'Agentes', group:'Conhecimento e automação', description:'Perfis especializados, contexto e execução manual revisada.', status:'Piloto manual'},
   {path:'/logs', label:'Logs', group:'Gestão e diagnóstico', description:'Diagnóstico e registros locais.', status:'Em avaliação'},
   {path:'/settings', label:'Configurações', group:'Gestão e diagnóstico', description:'Modelos, conexão, voz, aparência e dados.', status:'Parcialmente homologado'},

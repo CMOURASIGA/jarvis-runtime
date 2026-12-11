@@ -318,6 +318,19 @@ def create_app(
     # AuthMiddleware never sees WS upgrade requests). Empty = auth disabled.
     app.state.api_key = api_key
 
+    from openjarvis.core import kaizen_memory
+    if kaizen_memory.available():
+        from openjarvis.core.kaizen_automations import LocalScheduler
+        app.state.kaizen_reminder_scheduler = LocalScheduler()
+
+        @app.on_event("startup")
+        async def _start_kaizen_reminders():
+            app.state.kaizen_reminder_scheduler.start()
+
+        @app.on_event("shutdown")
+        async def _stop_kaizen_reminders():
+            app.state.kaizen_reminder_scheduler.stop()
+
     @app.on_event("shutdown")
     async def _shutdown_managed_runtime() -> None:
         # Quiesce every producer before touching the shared MCP pool. Route

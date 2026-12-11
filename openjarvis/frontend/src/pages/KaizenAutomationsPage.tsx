@@ -1,0 +1,41 @@
+import {useEffect,useRef,useState} from 'react';
+import {scopes,type Scope} from '../lib/kaizen-memory-chat';
+import {automationCall as call} from '../lib/kaizen-automations';
+const kinds={reminder:'Lembrete',overdue:'Verificar tarefas atrasadas',blocked:'Verificar tarefas bloqueadas'} as const;
+const frequencies={once:'Uma vez',daily:'Diária',weekly:'Semanal'} as const;
+type Fields={name:string;scope:Scope;kind:keyof typeof kinds;frequency:keyof typeof frequencies;start_date:string;time:string};
+type Event={id:string;slot:string;at:string;state:string;message:string;read:boolean;manual:boolean};
+type Routine=Fields&{id:string;revision:number;enabled:boolean;last_slot:string|null;next_slot:string|null;unread:number;events:Event[]};
+type Result={automations:Routine[];clock:string;scheduler:{running:boolean;degraded:boolean;interval_seconds:number}};
+const blank=(scope:Scope,day=''):Fields=>({name:'',scope,kind:'reminder',frequency:'daily',start_date:day,time:'09:00'});
+const cls='w-full rounded border p-2 bg-transparent text-sm';
+const slot=(s:string|null)=>s?s.slice(0,10).split('-').reverse().join('/')+' '+s.slice(11,16):'Sem próxima ocorrência';
+export function KaizenAutomationsPage(){
+ const [scope,setScope]=useState<Scope>('professional'),[data,setData]=useState<Result|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[show,setShow]=useState(false),[edit,setEdit]=useState<Routine|null>(null),[form,setForm]=useState<Fields>(blank('professional'));
+ const lock=useRef(false);
+ async function load(s:Scope){setData(await call<Result>('list',{scope:s}));}
+ async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'Operação indisponível.');}finally{lock.current=false;setBusy(false);}}
+ useEffect(()=>{void run(()=>load(scope));},[scope]);
+ useEffect(()=>{const timer=setInterval(()=>{if(!lock.current&&!show)void run(()=>load(scope));},30000);return()=>clearInterval(timer);},[scope,show]);
+ function begin(r:Routine|null){setEdit(r);const day=data?.clock.slice(0,10)||'';setForm(r?{name:r.name,scope:r.scope,kind:r.kind,frequency:r.frequency,start_date:r.start_date<day?day:r.start_date,time:r.time}:blank(scope,day));setShow(true);}
+ function change<K extends keyof Fields>(k:K,v:Fields[K]){setForm(f=>({...f,[k]:v}));}
+ async function mutate(r:Routine,action:string,extra:object={}){await call(action,{id:r.id,scope:r.scope,revision:r.revision,...extra});await load(scope);}
+ return <div className="flex-1 min-w-0 min-h-0 overflow-y-auto px-4 py-10 sm:px-8"><div className="max-w-5xl mx-auto space-y-4">
+ <header><p className="text-xs tracking-widest">KAIZEN · AUTOMAÇÃO LOCAL</p><h1 className="text-2xl font-semibold">Central de automações</h1><p className="text-sm mt-2">Lembretes e verificações de tarefas, sem IA, Google ou ferramentas externas.</p></header>
+ <section className="hud-panel p-3 space-y-1"><strong>Agendador: {!data?'Não consultado':!data.scheduler.running?'Inativo':data.scheduler.degraded?'Com falha local':'Ativo'}</strong><p className="text-xs">Relógio local do computador. Verificação a cada 30 segundos enquanto o backend estiver aberto. Se ficar desligado, a última ocorrência pendente é recuperada ao retornar, sem repetir todo o período perdido.</p>{data&&<p className="text-xs">Horário consultado: {slot(data.clock)}</p>}</section>
+ <div className="grid grid-cols-3 gap-2">{scopes.map(s=><button key={s.id} className="kaizen-control" disabled={busy} aria-pressed={scope===s.id} onClick={()=>{if(s.id!==scope){setData(null);setShow(false);setEdit(null);setScope(s.id);}}}>{s.label}</button>)}</div>
+ <div className="flex flex-wrap gap-2 justify-between"><h2 className="font-semibold">Rotinas do contexto</h2><div className="flex gap-2"><button className="kaizen-control" disabled={busy} onClick={()=>void run(()=>load(scope))}>Atualizar</button><button className="kaizen-control" disabled={busy||!data} onClick={()=>begin(null)}>Nova automação</button></div></div>
+ {message&&<p role="status" className="hud-panel p-3 text-sm">{message}</p>}
+ {show&&<form className="hud-panel p-4 space-y-3" onSubmit={e=>{e.preventDefault();void run(async()=>{await call(edit?'update':'create',edit?{...form,id:edit.id,revision:edit.revision}:form);setShow(false);setEdit(null);await load(scope);});}}>
+ <h3 className="font-semibold">{edit?'Editar rotina':'Nova automação'}</h3>
+ <label className="block text-xs">Nome<input className={cls} required maxLength={120} value={form.name} disabled={busy} onChange={e=>change('name',e.target.value)}/></label>
+ <label className="block text-xs">Tipo<select className={cls} style={{background:'var(--color-bg-secondary)'}} value={form.kind} disabled={busy} onChange={e=>change('kind',e.target.value as Fields['kind'])}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+ <label className="block text-xs">Frequência<select className={cls} style={{background:'var(--color-bg-secondary)'}} value={form.frequency} disabled={busy} onChange={e=>change('frequency',e.target.value as Fields['frequency'])}>{Object.entries(frequencies).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><label className="text-xs">Data inicial<input type="date" className={cls} required min={data?.clock.slice(0,10)} value={form.start_date} disabled={busy} onChange={e=>change('start_date',e.target.value)}/></label><label className="text-xs">Horário local<input type="time" className={cls} required value={form.time} disabled={busy} onChange={e=>change('time',e.target.value)}/></label></div>
+ <p className="text-xs">Salvar uma rotina recorrente não executa ocorrências anteriores ao cadastro. Editar ou reativar ignora ocorrências passadas durante a pausa. O teste manual não altera o calendário.</p>
+ <div className="flex gap-2"><button type="submit" className="kaizen-control" disabled={busy||!form.name.trim()}>Salvar rotina</button><button type="button" className="kaizen-control" disabled={busy} onClick={()=>setShow(false)}>Cancelar</button></div></form>}
+ {data&&!data.automations.length&&<p className="text-sm">Nenhuma rotina cadastrada.</p>}
+ {data?.automations.map(r=><article className="hud-panel p-3 space-y-3" key={r.id}><div className="flex flex-wrap justify-between gap-2"><strong className="break-words">{r.name}</strong><span className="text-xs">{r.enabled?'Ativa':'Pausada ou concluída'} · {r.unread} não lidas</span></div><p className="text-xs">{kinds[r.kind]} · {frequencies[r.frequency]} · {slot(r.next_slot)}</p><div className="flex flex-wrap gap-2"><button className="kaizen-control" disabled={busy} onClick={()=>begin(r)}>Editar</button><button className="kaizen-control" disabled={busy} onClick={()=>void run(()=>mutate(r,'toggle',{enabled:!r.enabled}))}>{r.enabled?'Pausar':'Reativar'}</button><button className="kaizen-control" disabled={busy||!r.enabled} onClick={()=>void run(()=>mutate(r,'run-now'))}>Executar agora (local)</button><button className="kaizen-control" disabled={busy} onClick={()=>{if(window.confirm('Excluir rotina e seu histórico local?'))void run(()=>mutate(r,'delete'));}}>Excluir</button></div>
+ <details open={r.unread>0}><summary className="cursor-pointer text-sm">Notificações e execuções recentes</summary><div className="space-y-2 mt-2">{r.events.length===0&&<p className="text-xs">Nenhuma execução registrada.</p>}{r.events.slice().reverse().map(ev=><div key={ev.id} className="rounded border p-2 space-y-1"><p className="text-xs">{new Date(ev.at).toLocaleString('pt-BR')} · {ev.manual?'Manual':'Agendada'} · {ev.state==='success'?'Concluída':'Falha'}</p><p className="text-sm">{ev.message}</p><p className="text-xs">Ocorrência: {slot(ev.slot)}</p>{!ev.read&&<button className="kaizen-control" disabled={busy} onClick={()=>void run(()=>mutate(r,'read',{event_id:ev.id}))}>Marcar como lida</button>}</div>)}</div></details></article>)}
+ <p className="text-xs">Até 30 rotinas no total e 20 eventos por rotina, protegidos por DPAPI. Notificações aparecem dentro do Kaizen, não no sistema operacional ou celular.</p></div></div>;
+}

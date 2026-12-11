@@ -607,7 +607,8 @@ def serve(
 
     # Set up agent manager
     agent_manager = None
-    if config.agent_manager.enabled:
+    import os as _kaizen_os
+    if config.agent_manager.enabled and _kaizen_os.environ.get('KAIZEN_LOCAL_PROFILE') != '1':
         try:
             from openjarvis.agents.manager import AgentManager
 
