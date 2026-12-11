@@ -1,6 +1,6 @@
 export type Scope='personal'|'professional'|'specialized';
 export const scopes=[{id:'personal',label:'Pessoal'},{id:'professional',label:'Profissional'},{id:'specialized',label:'Especializado'}] as const;
-export type MemoryDraft={scope:Scope;mode:'lookup'|'save'|'public';text:string;learningKind?:'correction'|'preference'|'lesson'|'knowledge';learningTitle?:string};
+export type MemoryDraft={scope:Scope;mode:'lookup'|'save'|'public'|'local';text:string;learningKind?:'correction'|'preference'|'lesson'|'knowledge';learningTitle?:string};
 export type Hit={id:string;title:string;classification:'private'|'public';source:string;excerpt:string;offset:number;score:number;revision?:number;locator?:string;document?:string;match?:'content'|'title';matched_terms?:string[]};
 export type Preview={query:string;context:string;hits:Hit[];digest:string};
 export function memoryCommand(input:string):MemoryDraft|null{
