@@ -114,3 +114,34 @@ def test_title_only_not_sent_as_public_evidence(isolated):
     hits=m.execute("professional","search",{"query":"AZIMUTAL"})["hits"]
     assert hits and hits[0]["match"]=="title"
     assert not m.execute("professional","public-preview",{"query":"AZIMUTAL"})["hits"]
+
+
+def test_learning_approval_and_scope(isolated):
+    body = {"kind":"preference","title":"Preferência","content":"Consolidar homologacoes","source":"Teste sintético"}
+    row = m.execute("professional","learning-suggest",body)["suggestion"]
+    assert m.execute("professional","search",{"query":"homologacoes"})["hits"] == []
+    assert m.execute("personal","learning-list",{})["suggestions"] == []
+    with pytest.raises(RuntimeError):
+        m.execute("professional","learning-suggest",body)
+    decision = {"id":row["id"],"revision":1,"decision":"approve","confirmed":False}
+    with pytest.raises(ValueError):
+        m.execute("professional","learning-review",decision)
+    with pytest.raises(LookupError):
+        m.execute("personal","learning-review",dict(decision,confirmed=True))
+    approved = m.execute("professional","learning-review",dict(decision,confirmed=True))["record"]
+    assert approved["classification"] == "private"
+    assert m.execute("professional","learning-list",{})["suggestions"] == []
+    assert m.execute("professional","search",{"query":"homologacoes"})["hits"][0]["id"] == row["id"]
+    assert m.public_snapshot("professional","homologacoes")["hits"] == []
+    with pytest.raises(RuntimeError):
+        m.execute("professional","learning-suggest",body)
+
+
+def test_learning_reject_and_revision(isolated):
+    row = m.execute("personal","learning-suggest",{"kind":"lesson","title":"Lição","content":"Teste rejeitado","source":""})["suggestion"]
+    review = {"id":row["id"],"revision":2,"decision":"reject","confirmed":True}
+    with pytest.raises(RuntimeError):
+        m.execute("personal","learning-review",review)
+    assert m.execute("personal","learning-review",dict(review,revision=1))["rejected"]
+    assert m.execute("personal","learning-list",{})["suggestions"] == []
+    assert m.execute("personal","list",{})["records"] == []
