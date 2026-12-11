@@ -21,6 +21,34 @@ function getGreeting(): string {
   return 'Boa noite';
 }
 
+
+// The radar is navigation plus factual runtime status, not a simulated execution trace.
+function OrchestratorRadar({ model, modelStatus, processing, speaking, onModel, onNavigate }: {
+  model: string; modelStatus: string; processing: boolean; speaking: boolean;
+  onModel: () => void; onNavigate: (path: string) => void;
+}) {
+  const nodes = [
+    { name: 'Memória', detail: 'Consultar', x: 50, y: 10, action: () => onNavigate('/data-sources') },
+    { name: 'Documentos', detail: 'Fontes locais', x: 87, y: 37, action: () => onNavigate('/data-sources') },
+    { name: 'Agentes', detail: 'Gerenciar', x: 73, y: 85, action: () => onNavigate('/agents') },
+    { name: 'Tarefas', detail: 'Acompanhar', x: 27, y: 85, action: () => onNavigate('/tasks') },
+    { name: 'Modelo', detail: model || 'Selecionar', x: 13, y: 37, action: onModel },
+  ];
+  return <section className="kaizen-radar" aria-label="Central de orquestração">
+    <svg viewBox="0 0 100 100" className="kaizen-radar-lines" aria-hidden="true">
+      <circle cx="50" cy="50" r="40" />
+      <circle cx="50" cy="50" r="34" strokeDasharray=".5 2" />
+      <circle cx="50" cy="50" r="28" />
+      {nodes.map(n => <line key={n.name} x1="50" y1="50" x2={n.x} y2={n.y} />)}
+    </svg>
+    <div className="kaizen-radar-core" role="status"><strong>ORQUESTRADOR</strong><span>{speaking ? 'Falando' : processing ? 'Processando resposta' : 'Aguardando comando'}</span></div>
+    {nodes.map(n => <button key={n.name} className="kaizen-radar-node" style={{left:n.x+'%',top:n.y+'%'}} onClick={n.action} title={n.name === 'Modelo' ? modelStatus : n.name}>
+      <span className={'kaizen-node-dot'+(n.name === 'Modelo' && processing ? ' active' : '')} aria-hidden="true"/>
+      <strong>{n.name}</strong><small>{n.detail}</small>
+    </button>)}
+  </section>;
+}
+
 export function ChatArea() {
   const activeId = useAppStore((s) => s.activeId);
   const conversation=useAppStore(s=>s.conversations.find(c=>c.id===s.activeId));
@@ -152,6 +180,7 @@ export function ChatArea() {
     let active = true;
     const controller = new AbortController();
     const refresh = async () => {
+      if (document.hidden) return;
       try {
         const response = await apiFetch('/v1/kaizen/capacity', { signal: controller.signal });
         if (!response.ok) throw new Error('Capacity unavailable');
@@ -161,7 +190,8 @@ export function ChatArea() {
     };
     void refresh();
     const timer = setInterval(refresh, 5000);
-    return () => { active = false; controller.abort(); clearInterval(timer); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => { active = false; controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [selectedModel]);
   const required = capacity?.requirements[selectedModel];
   const remote = isCloudflareModel(selectedModel);
@@ -177,7 +207,7 @@ export function ChatArea() {
       <div className="kaizen-top shrink-0">
         <div className="kaizen-brand"><span>KAIZEN</span><small>CONSULT SERVICES</small></div>
         <div className="kaizen-top-actions">
-        <button type="button" className="kaizen-control" onClick={() => setCommandPaletteOpen(true)} aria-label="Selecionar modelo de inteligência artificial">Modelo</button>
+        <button type="button" className="kaizen-control" onClick={() => setCommandPaletteOpen(true)} aria-label="Selecionar modelo de inteligência artificial">{remote ? "Gemma 4 · Cloudflare" : selectedModel || "Selecionar modelo"}</button>
         <ApprovalBell />
         <button
           onClick={toggleSystemPanel}
@@ -232,20 +262,22 @@ export function ChatArea() {
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto"
       >
-        {isEmpty ? (
-          <div className="kaizen-welcome">
-            <div className="kaizen-orb" aria-hidden="true"><i/><i/><i/><span className="kaizen-core"><svg viewBox="0 0 100 48"><path d="M2 24H19L26 14L34 35L43 5L51 43L59 10L67 31L75 18L82 24H98" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg></span></div>
-            <span className="kaizen-status" role="status">{status}</span>
-            <h2>{getGreeting()}.</h2>
-            <p>{capacityNotice || 'Como posso ajudar?'}</p>
-            <div className="kaizen-options">
-              <button type="button" className="kaizen-control" onClick={() => updateSettings({ speechEnabled: !speechEnabled })} aria-pressed={speechEnabled}>{speechEnabled ? 'Microfone ativado' : 'Ativar microfone'}</button>
-              <button type="button" className="kaizen-control" onClick={() => updateSettings({ voiceOutputEnabled: !voiceOutputEnabled, voiceAutoplay: !voiceOutputEnabled })} aria-pressed={voiceOutputEnabled}>{voiceOutputEnabled ? 'Voz ativada' : 'Ativar voz'}</button>
+        <div className="kaizen-workspace">
+          <OrchestratorRadar model={remote ? 'Cloudflare' : selectedModel} modelStatus={status} processing={isCurrentChatStreaming} speaking={ttsState === 'speaking'} onModel={()=>setCommandPaletteOpen(true)} onNavigate={navigate}/>
+          {isEmpty ? (
+            <div className="kaizen-workspace-intro">
+              <h2>{getGreeting()}.</h2>
+              <p>Qual atividade vamos realizar?</p>
+              {capacityNotice && <div className="kaizen-capacity-alert" role="status"><span>{capacityNotice}</span><button className="kaizen-control" onClick={()=>setCommandPaletteOpen(true)}>Escolher modelo</button></div>}
+              <div className="kaizen-options">
+                <button type="button" className="kaizen-control" onClick={() => updateSettings({ speechEnabled: !speechEnabled })} aria-pressed={speechEnabled}>{speechEnabled ? 'Microfone ativado' : 'Ativar microfone'}</button>
+                <button type="button" className="kaizen-control" onClick={() => updateSettings({ voiceOutputEnabled: !voiceOutputEnabled, voiceAutoplay: !voiceOutputEnabled })} aria-pressed={voiceOutputEnabled}>{voiceOutputEnabled ? 'Voz ativada' : 'Ativar voz'}</button>
+              </div>
+              <p className="kaizen-workspace-note">Selecione um módulo para acessá-lo. Consultas e execuções não são iniciadas automaticamente.</p>
             </div>
-          </div>
-        ) : (
-          <div className="max-w-[var(--chat-max-width)] mx-auto px-4 py-6">
-            <div className="kaizen-live"><div className="kaizen-orb kaizen-orb-mini" aria-hidden="true"><i/><i/><i/><span className="kaizen-core"/></div><span role="status">{status}</span></div>
+          ) : (
+          <div className="kaizen-results">
+            <div className="kaizen-live"><span role="status">{status}</span></div>
             {capacityNotice && <p role="status" className="text-xs px-3 py-2 mb-3 rounded-lg" style={{color:"var(--color-text-secondary)",border:"1px solid var(--color-border)"}}>{capacityNotice}</p>}
             {messages.map((msg, i) => {
               const isLastAssistant =
@@ -272,6 +304,7 @@ export function ChatArea() {
             })()}
           </div>
         )}
+        </div>
       </div>
       <InputArea />
     </div>
