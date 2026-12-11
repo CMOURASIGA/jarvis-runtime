@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Send, Square, Paperclip, Search } from 'lucide-react';
+import { Send, Square, Paperclip, Search, Mic } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore, generateId } from '../../lib/store';
 import { streamChat, streamResearch } from '../../lib/sse';
@@ -16,6 +16,7 @@ import { MemoryChatPanel } from './MemoryChatPanel';
 import { memoryCommand,learningHint,type MemoryDraft } from '../../lib/kaizen-memory-chat';
 import { MicButton } from './MicButton';
 import { useSpeech } from '../../hooks/useSpeech';
+import { useTtsStore } from '../../lib/tts';
 import type {
   ChatMessage,
   MessageTelemetry,
@@ -83,7 +84,12 @@ function useResearchCorpusSync(enabled: boolean): {
   return state;
 }
 
-export function InputArea() {
+export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
+  const [live,setLive]=useState(false);
+  const liveRef=useRef(false);
+  const turnRef=useRef(false);
+  const [liveStatus,setLiveStatus]=useState('');
+  const liveGeneration=useRef(0);
   const [input, setInput] = useState('');
   const [memoryDraft,setMemoryDraft]=useState<MemoryDraft|null>(null);
   const [includePublicContext, setIncludePublicContext] = useState(false);
@@ -119,6 +125,7 @@ export function InputArea() {
     available: speechAvailable,
     startRecording,
     stopRecording,
+    discard,
   } = useSpeech();
 
   // Abort in-flight stream when the user switches models mid-generation.
@@ -137,7 +144,7 @@ export function InputArea() {
     prevModelRef.current = selectedModel;
   }, [selectedModel, streamState.isStreaming, resetStream]);
 
-  const micDisabled = !!memoryDraft || !speechEnabled || !speechAvailable || streamState.isStreaming;
+  const micDisabled = live || !!memoryDraft || !speechEnabled || !speechAvailable || streamState.isStreaming;
   const micReason: 'not-enabled' | 'no-backend' | 'streaming' | undefined =
     !speechEnabled ? 'not-enabled'
     : !speechAvailable ? 'no-backend'
@@ -181,9 +188,9 @@ export function InputArea() {
     resetStream();
   }, [resetStream]);
 
-  const sendMessage = useCallback(async () => {
-    const content = input.trim();
-    if (!content || streamState.isStreaming || memoryDraft) return;
+  const sendMessage = useCallback(async (spoken?: string) => {
+    const content = (spoken ?? input).trim();
+    if (!content || useAppStore.getState().streamState.isStreaming || memoryDraft) return;
     const command=memoryCommand(content);
     if(command){setMemoryDraft(command);setInput('');return;}
     if (isSystemPanelCommand(content)) {
@@ -218,7 +225,7 @@ export function InputArea() {
     }
     setInput('');
 
-    let convId = activeId;
+    let convId = useAppStore.getState().activeId;
     if (!convId) {
       convId = createConversation(selectedModel);
     }
@@ -590,16 +597,89 @@ export function InputArea() {
     memoryDraft,
   ]);
 
+  // Live mode uses the same send path, including per-request public consent.
+  const sendRef=useRef(sendMessage);
+  sendRef.current=sendMessage;
+  const stopLive=useCallback(()=>{
+    liveGeneration.current++;
+    liveRef.current=false;
+    turnRef.current=false;
+    setLive(false);
+    setLiveStatus('');
+    discard();
+    useTtsStore.getState().stop();
+  },[discard]);
+  const stopLiveRef=useRef(stopLive);
+  stopLiveRef.current=stopLive;
+  useEffect(()=>()=>{if(liveRef.current)stopLiveRef.current();},[]);
+  useEffect(()=>{if(liveRef.current)stopLive();},[selectedModel,stopLive]);
+  useEffect(()=>{if(liveRef.current && (voiceBlocked || memoryDraft || deepResearch))stopLive();},[voiceBlocked,memoryDraft,deepResearch,stopLive]);
+  useEffect(()=>{
+    const onHide=()=>{if(document.hidden&&liveRef.current)stopLive();};
+    document.addEventListener('visibilitychange',onHide);
+    return ()=>document.removeEventListener('visibilitychange',onHide);
+  },[stopLive]);
+  const listenRef=useRef<()=>Promise<void>>(async()=>{});
+  listenRef.current=async()=>{
+    if(!liveRef.current || turnRef.current)return;
+    const mine=liveGeneration.current;
+    setLiveStatus('Ouvindo');
+    await startRecording({
+      onEnd:()=>{if(mine===liveGeneration.current){stopLive();toast.info('Sessão de voz encerrada.');}},
+      onText:async(text)=>{
+        if(!liveRef.current||mine!==liveGeneration.current)return;
+        if(!text){stopLive();return;}
+        turnRef.current=true;
+        setInput(text);
+        setLiveStatus('Processando');
+        const previous=useAppStore.getState().messages.at(-1)?.id;
+        try{
+          await sendRef.current(text);
+          if(!liveRef.current||mine!==liveGeneration.current)return;
+          const last=useAppStore.getState().messages.at(-1);
+          if(!last||last.role!=='assistant'||last.id===previous||!last.content.trim()){
+            stopLive();return;
+          }
+          const tts=useTtsStore.getState();
+          tts.markAutoSpoken(last.id);
+          setLiveStatus('Preparando voz');
+          await tts.speak(last.id,last.content);
+          if(!liveRef.current||mine!==liveGeneration.current)return;
+          await new Promise<void>(resolve=>{
+            const off=useTtsStore.subscribe(s=>{if(s.state==='idle'){off();resolve();}});
+            if(useTtsStore.getState().state==='idle'){off();resolve();}
+          });
+          if(!liveRef.current||mine!==liveGeneration.current)return;
+          if(useTtsStore.getState().error){stopLive();toast.error('Falha na reprodução de voz.');return;}
+          turnRef.current=false;
+          void listenRef.current();
+        }catch{if(mine===liveGeneration.current){stopLive();toast.error('Sessão de voz interrompida.');}}
+      }
+    });
+  };
+  const toggleLive=async()=>{
+    if(liveRef.current){stopLive();return;}
+    if(voiceBlocked||!speechAvailable||!selectedModel||streamState.isStreaming||memoryDraft||deepResearch||input.trim()||speechState!=='idle')return;
+    const mine=++liveGeneration.current;
+    liveRef.current=true;
+    setLive(true);
+    setLiveStatus('Verificando voz');
+    await useTtsStore.getState().ensureHealth();
+    if(!liveRef.current||mine!==liveGeneration.current)return;
+    if(useTtsStore.getState().available!==true){stopLive();toast.error('Síntese de voz local indisponível.');return;}
+    void listenRef.current();
+  };
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      if(!live)void sendMessage();
     }
   };
 
   return (
-    <div data-kaizen-speech={speechState} className="kaizen-composer px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
-      <div className="mb-2 flex flex-col gap-1">
+    <div data-kaizen-live={live} data-kaizen-speech={speechState} className="kaizen-composer px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
+      <div className="presence-voice-bar"><button type="button" className="presence-live-button" aria-pressed={live} disabled={!live&&(voiceBlocked||!speechAvailable||streamState.isStreaming||!!memoryDraft||deepResearch||!!input.trim()||speechState!=='idle')} onClick={()=>void toggleLive()}><Mic size={18}/>{live?"Encerrar conversa ao vivo":"Conversar ao vivo"}</button>{live&&<span role="status" className="text-sm">{speechState==="transcribing"?"Transcrevendo":liveStatus}</span>}{!live&&voiceBlocked&&<span className="text-xs">Selecione um modelo disponível para conversar.</span>}</div>
+      <fieldset disabled={live} className="mb-2 flex flex-col gap-1 min-w-0">
         {!memoryDraft&&<div className="flex flex-wrap gap-2"><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{setMemoryDraft({scope:'personal',mode:'lookup',text:input.trim()});setInput('');}}>Consultar ou salvar na memória</button>{messages.length>0&&messages[messages.length-1].role==='assistant'&&<button type="button" className="kaizen-control" disabled={streamState.isStreaming||!!input.trim()} onClick={()=>setMemoryDraft({scope:'personal',mode:'save',text:messages[messages.length-1].content.slice(0,16000)})}>Salvar última resposta na memória</button>}</div>}
         {!memoryDraft&&learningHint(input)&&<div className="hud-panel p-2 flex flex-wrap items-center gap-2 text-xs"><span>Possível aprendizagem identificada localmente. Você pode revisar ou enviar a mensagem normalmente.</span><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{const hint=learningHint(input);if(hint)setMemoryDraft(hint);}}>Revisar sugestão de aprendizagem</button></div>}
         {memoryDraft&&<MemoryChatPanel draft={memoryDraft} onClose={()=>setMemoryDraft(null)}/>}
@@ -634,7 +714,7 @@ export function InputArea() {
             items — sync in progress, results will improve as more data is indexed.
           </div>
         )}
-      </div>
+      </fieldset>
       <div
         className="flex items-center gap-2 rounded-2xl px-4 py-3 transition-shadow"
         style={{
@@ -652,7 +732,7 @@ export function InputArea() {
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}
-          disabled={streamState.isStreaming || modelLoading || !!memoryDraft}
+          disabled={live || streamState.isStreaming || modelLoading || !!memoryDraft}
         />
         {isCurrentChatStreaming ? (
           <button
@@ -672,8 +752,8 @@ export function InputArea() {
               reason={micReason}
             />
             <button
-              onClick={sendMessage}
-              disabled={!!memoryDraft || streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input) && !memoryCommand(input))}
+              onClick={()=>void sendMessage()}
+              disabled={live || !!memoryDraft || streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input) && !memoryCommand(input))}
               title={selectedModel ? 'Enviar mensagem' : 'Selecione um modelo'}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{
