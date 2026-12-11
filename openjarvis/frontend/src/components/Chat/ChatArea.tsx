@@ -8,7 +8,7 @@ import { StreamingDots } from './StreamingDots';
 import { useAppStore } from '../../lib/store';
 import { shouldAutoplayFinishedReply, useTtsStore } from '../../lib/tts';
 import { stripThinkTags } from '../../lib/message-text';
-import { PanelRightOpen, PanelRightClose, Database, X, Cpu, Bot, ListTodo, Clock, ArrowUpRight, FileText } from 'lucide-react';
+import { PanelRightOpen, PanelRightClose, Database, X } from 'lucide-react';
 import './kaizen.css';
 import { listConnectors } from '../../lib/connectors-api';
 import { apiFetch } from '../../lib/api';
@@ -22,21 +22,14 @@ function getGreeting(): string {
 }
 
 
-// Command deck exposes actual navigation and model status, never invented work.
-function CommandDeck({ onNavigate, onModel, status }: {onNavigate:(path:string)=>void;onModel:()=>void;status:string}) {
-  const items = [
-    {name:'Conhecimento',detail:'Memória e documentos locais',icon:Database,path:'/data-sources'},
-    {name:'Atividades',detail:'Planejamento e acompanhamento',icon:ListTodo,path:'/tasks'},
-    {name:'Agentes',detail:'Perfis especializados',icon:Bot,path:'/agents'},
-    {name:'Automações',detail:'Rotinas e lembretes',icon:Clock,path:'/automations'},
-  ];
-  return <section className="kaizen-command-deck" aria-label="Centro de comando">
-    <div className="kaizen-command-hero">
-      <div className="kaizen-signal" aria-hidden="true"><div/><div/><div/><span/></div>
-      <div className="kaizen-command-copy"><span className="kaizen-eyebrow">KAIZEN / ESPAÇO DE TRABALHO</span><h1>{getGreeting()}.</h1><p>O que vamos resolver hoje?</p><button className="kaizen-model-status" onClick={onModel}><Cpu size={16}/><span>{status}</span><ArrowUpRight size={14}/></button></div>
+function Presence({status,blocked,onModel}:{status:string;blocked:boolean;onModel:()=>void}) {
+  return <section className="kaizen-presence" aria-label="Kaizen Presence">
+    <div className="presence-stage" aria-hidden="true">
+      <div className="presence-sphere"><div className="presence-ribbon"/><div className="presence-ribbon"/><div className="presence-ribbon"/><div className="presence-glint"/></div>
     </div>
-    <div className="kaizen-module-grid">{items.map(({name,detail,icon:Icon,path})=><button type="button" className="kaizen-module" key={path} onClick={()=>onNavigate(path)}><Icon size={22}/><span><strong>{name}</strong><small>{detail}</small></span><ArrowUpRight size={16}/></button>)}</div>
-    <div className="kaizen-command-foot"><FileText size={15}/><span>Memória e documentos privados permanecem no ambiente local.</span></div>
+    <span className="presence-state" role="status">{status}</span>
+    <h1>{getGreeting()}.</h1><p>Estou aqui. Como posso ajudar?</p>
+    {blocked && <button className="kaizen-control" onClick={onModel}>Escolher modelo compatível</button>}
   </section>;
 }
 
@@ -171,8 +164,6 @@ export function ChatArea() {
   const ttsState = useTtsStore((s) => s.state);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
-  const speechEnabled = useAppStore((s) => s.settings.speechEnabled);
-  const updateSettings = useAppStore((s) => s.updateSettings);
   const [capacity, setCapacity] = useState<{available_gib:number; profile_enabled:boolean; requirements:Record<string,number>} | null>(null);
   const [capacityState, setCapacityState] = useState<'checking'|'ready'|'unavailable'>('checking');
   useEffect(() => {
@@ -264,13 +255,8 @@ export function ChatArea() {
         <div className="kaizen-workspace">
           {isEmpty ? (
             <div className="kaizen-workspace-intro">
-              <CommandDeck onNavigate={navigate} onModel={()=>setCommandPaletteOpen(true)} status={status}/>
+              <Presence status={status} blocked={!!blocked} onModel={()=>setCommandPaletteOpen(true)}/>
               {capacityNotice && <div className="kaizen-capacity-alert" role="status"><span>{capacityNotice}</span><button className="kaizen-control" onClick={()=>setCommandPaletteOpen(true)}>Escolher modelo</button></div>}
-              <div className="kaizen-options">
-                <button type="button" className="kaizen-control" onClick={() => updateSettings({ speechEnabled: !speechEnabled })} aria-pressed={speechEnabled}>{speechEnabled ? 'Microfone ativado' : 'Ativar microfone'}</button>
-                <button type="button" className="kaizen-control" onClick={() => updateSettings({ voiceOutputEnabled: !voiceOutputEnabled, voiceAutoplay: !voiceOutputEnabled })} aria-pressed={voiceOutputEnabled}>{voiceOutputEnabled ? 'Voz ativada' : 'Ativar voz'}</button>
-              </div>
-
             </div>
           ) : (
           <div className="kaizen-results">
@@ -303,7 +289,7 @@ export function ChatArea() {
         )}
         </div>
       </div>
-      <InputArea />
+      <InputArea voiceBlocked={!!blocked || !selectedModel || (!remote && capacityState !== "ready")} />
     </div>
   );
 }
