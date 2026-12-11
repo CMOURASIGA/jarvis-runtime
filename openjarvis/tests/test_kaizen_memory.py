@@ -166,3 +166,50 @@ def test_learning_edit_requires_fresh_approval_and_persists(isolated):
     assert m.execute("professional","list",{})["records"] == [record]
     assert m.execute("professional","delete",{"id":record["id"],"revision":2})["deleted"]
     assert m.execute("professional","search",{"query":"cronograma"})["hits"] == []
+
+
+def test_local_context_consent_scope_and_stale_revision(isolated, monkeypatch):
+    row = m.execute("professional", "create", fields(content="Cronograma PRIVADO-FICTICIO"))["record"]
+    m.execute("personal", "create", fields(content="Cronograma OUTRO-CONTEXTO"))
+    m.execute("professional", "learning-suggest", {"kind":"lesson","title":"Pendente","content":"Cronograma PENDENTE-FICTICIO","source":""})
+    snap = m.execute("professional", "local-preview", {"query":"cronograma"})
+    assert [h["id"] for h in snap["hits"]] == [row["id"]]
+    assert "PRIVADO-FICTICIO" in snap["context"]
+    assert "OUTRO-CONTEXTO" not in snap["context"] and "PENDENTE-FICTICIO" not in snap["context"]
+    calls = []
+    monkeypatch.setattr(m, "_infer_local", lambda snapshot, model: calls.append((snapshot, model)) or "Resposta [M1]")
+    body = {"query":"cronograma","digest":snap["digest"],"consent":True,"model":"gemma3:1b"}
+    with pytest.raises(ValueError):
+        m.execute("professional", "local-answer", dict(body, consent=False))
+    with pytest.raises(ValueError):
+        m.execute("professional", "local-answer", dict(body, model="cloud"))
+    assert not calls
+    result = m.execute("professional", "local-answer", body)
+    assert result["destination"] == "ollama-local" and len(calls) == 1
+    m.execute("professional", "update", dict(fields(content="Cronograma revisado"),id=row["id"],revision=1))
+    with pytest.raises(RuntimeError):
+        m.execute("professional", "local-answer", body)
+    assert len(calls) == 1
+
+
+def test_local_inference_transport_is_fixed(isolated, monkeypatch):
+    import httpx
+    from contextlib import nullcontext
+    from openjarvis.core import kaizen_capacity as cap
+    monkeypatch.setattr(cap, "enabled", lambda: True)
+    monkeypatch.setattr(cap, "lease", lambda host, model: nullcontext())
+    original = httpx.Client
+    calls = []
+    def handler(request):
+        assert str(request.url) == "http://127.0.0.1:11434/api/chat"
+        payload = json.loads(request.content)
+        assert "tools" not in payload and payload["keep_alive"] == 0
+        assert payload["options"]["num_ctx"] == 2048
+        calls.append(payload)
+        return httpx.Response(200, json={"message":{"content":"Resposta local"}})
+    def client(**kwargs):
+        assert kwargs["trust_env"] is False and kwargs["follow_redirects"] is False
+        return original(**kwargs, transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(httpx, "Client", client)
+    assert m._infer_local({"context":"Dados fictícios","query":"Pergunta fictícia"}, "gemma3:1b") == "Resposta local"
+    assert len(calls) == 1
