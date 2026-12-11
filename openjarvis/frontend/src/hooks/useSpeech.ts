@@ -60,7 +60,9 @@ export function useSpeech() {
         if(mine!==generation.current){resolve('');return;}
         setState('transcribing');
         try{
-          const result=await transcribeAudio(blob);
+          const result=await transcribeAudio(blob,'recording.webm',{language:'pt'});
+          const detectedLanguage=result.language?.toLowerCase().replace('_','-');
+          if(detectedLanguage && !['pt','pt-br','pt-pt','portuguese','português'].includes(detectedLanguage))throw new Error('Idioma de transcrição incompatível');
           if(mine===generation.current){busy.current=false;setState('idle');resolve(result.text);}else resolve('');
         }catch(err){
           if(mine===generation.current){busy.current=false;setState('idle');setError('Não foi possível transcrever o áudio.');reject(err);}else resolve('');
