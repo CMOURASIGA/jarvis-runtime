@@ -169,31 +169,7 @@ export function Sidebar() {
             )}
           </button>
 
-          {/* Search */}
-          <div className="px-3 mb-2">
-            <div
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm"
-              style={{ background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}
-            >
-              <Search size={14} style={{ color: 'var(--color-text-tertiary)' }} />
-              <input
-                type="text"
-                placeholder="Buscar conversas..." aria-label="Buscar conversas pelo título, pasta ou conteúdo"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 bg-transparent outline-none text-sm"
-                style={{ color: 'var(--color-text)' }}
-              />
-            </div>
-          </div>
-
-          {/* Conversation list */}
-          <div className="flex-1 min-h-[160px] overflow-y-auto px-2">
-            <div className="px-3 pt-1 text-[10px] uppercase tracking-wide" style={{color:'var(--color-text-tertiary)'}}>Histórico de conversas</div>
-            <ConversationList searchQuery={searchQuery} onSelect={closeOnMobile} />
-          </div>
-
-          {/* Bottom nav */}
+          {/* Workspace navigation */}
           <nav aria-label="Menu principal do Kaizen" className="px-2 pb-3 pt-2 flex flex-col gap-0.5 shrink-0" style={{ borderTop: '1px solid var(--color-border)' }}>
             {KAIZEN_GROUPS.map(group => <div key={group} className="mb-1"><div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide" style={{color:'var(--color-text-tertiary)'}}>{group}</div>{KAIZEN_SECTIONS.filter(item=>item.group===group).map((item) => {
               const ItemIcon=icons[item.path];
@@ -233,6 +209,31 @@ export function Sidebar() {
               );
             })}</div>)}
           </nav>
+          {/* Search */}
+          <div className="px-3 mb-2">
+            <div
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm"
+              style={{ background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}
+            >
+              <Search size={14} style={{ color: 'var(--color-text-tertiary)' }} />
+              <input
+                type="text"
+                placeholder="Buscar conversas..." aria-label="Buscar conversas pelo título, pasta ou conteúdo"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="flex-1 bg-transparent outline-none text-sm"
+                style={{ color: 'var(--color-text)' }}
+              />
+            </div>
+          </div>
+
+          {/* Conversation list */}
+          <div className="flex-1 min-h-[160px] overflow-y-auto px-2">
+            <div className="px-3 pt-1 text-[10px] uppercase tracking-wide" style={{color:'var(--color-text-tertiary)'}}>Histórico de conversas</div>
+            <ConversationList searchQuery={searchQuery} onSelect={closeOnMobile} />
+          </div>
+
+
         </div>
       </aside>
     </>
