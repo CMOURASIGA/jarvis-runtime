@@ -86,30 +86,8 @@ def _norm(value):
 
 
 def _retrieve(rows, query):
-    tokens = set(re.findall(r"[^\W_]+", _norm(query))) - {"a","o","e","de","da","do","das","dos","em","para","um","uma","qual","quais","sobre"}
-    if not tokens:
-        return []
-    hits = []
-    for row in rows:
-        title = set(re.findall(r"[^\W_]+", _norm(row["title"])))
-        content = row["content"]
-        document=row.get("document")
-        units=document["units"] if document else [{"start":0,"end":len(content),"label":""}]
-        for unit in units:
-            for offset in range(unit["start"],unit["end"],650):
-                chunk=content[offset:min(offset+850,unit["end"])]
-                words=set(re.findall(r"[^\W_]+",_norm(chunk)))
-                score=3*len(title & tokens)+len(words & tokens)
-                if score:
-                    hit={"id":row["id"],"title":row["title"],"classification":row["classification"],"source":row["source"],"excerpt":chunk,"offset":offset,"score":score}
-                    if document:
-                        hit["locator"]=unit["label"]
-                        hit["document"]=document["filename"]
-                        if document.get("origin"):
-                            hit["origin"]=document["origin"]
-                    hits.append(hit)
-    hits.sort(key=lambda hit:(-hit["score"],hit["id"],hit["offset"]))
-    return hits[:8]
+    from openjarvis.core.kaizen_retrieval import rank
+    return rank(rows,query)
 
 
 def public_snapshot(scope, query):
@@ -118,7 +96,7 @@ def public_snapshot(scope, query):
     path = _path(scope)
     with _cross_process_lock(path.with_suffix(".lock")):
         rows = [r for r in _load(path) if r["classification"]=="public"]
-        hits = _retrieve(rows,query)[:2]
+        hits = [h for h in _retrieve(rows,query) if h["match"]=="content"][:2]
         versions = {r["id"]:r["revision"] for r in rows}
         for hit in hits:
             hit["revision"] = versions[hit["id"]]

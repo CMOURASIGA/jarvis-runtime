@@ -95,3 +95,22 @@ def test_public_memory_current_topic_stops_without_inference(isolated,monkeypatc
     with pytest.raises(cf.CloudflareError) as error:
         m.execute("specialized","public-answer",{"query":query,"digest":snapshot["digest"],"consent":True})
     assert error.value.status==403
+
+def test_google_pilot_suspended(isolated,monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from openjarvis.server.routes import router
+    from openjarvis.core import kaizen_drive
+    monkeypatch.setattr(kaizen_drive,"execute",lambda *a,**k:pytest.fail("Drive must not be invoked"))
+    app=FastAPI()
+    app.include_router(router)
+    client=TestClient(app,base_url="http://127.0.0.1:8000",client=("127.0.0.1",12345))
+    headers={"origin":"http://localhost:5173","x-kaizen-local":"vault-v1","sec-fetch-site":"same-origin"}
+    for action in ("start","files","preview","import"):
+        assert client.post("/v1/kaizen/drive/"+action,json={},headers=headers).status_code==403
+
+def test_title_only_not_sent_as_public_evidence(isolated):
+    m.execute("professional","create",fields(title="AZIMUTAL",content="Texto sem relação com o título.",classification="public"))
+    hits=m.execute("professional","search",{"query":"AZIMUTAL"})["hits"]
+    assert hits and hits[0]["match"]=="title"
+    assert not m.execute("professional","public-preview",{"query":"AZIMUTAL"})["hits"]

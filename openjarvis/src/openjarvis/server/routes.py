@@ -243,6 +243,9 @@ async def kaizen_drive(action: str, request: Request):
     from openjarvis.core import kaizen_drive as drive
     _kaizen_vault_guard(request)
     headers={"Cache-Control":"no-store"}
+    # Google pilot is suspended; preserve code and local data for a future approved redesign.
+    if action not in ("accounts","forget","cancel-preview","disconnect"):
+        return JSONResponse({"detail":"Integração Google suspensa para revisão da arquitetura."},status_code=403,headers=headers)
     try:
         if request.headers.get("content-type","").split(";")[0]!="application/json":
             return JSONResponse({"detail":"Formato inválido."},status_code=415,headers=headers)
