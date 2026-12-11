@@ -35,6 +35,15 @@ let objectUrl: string | null = null;
 let controller: AbortController | null = null;
 let token = 0;
 let healthProbe: Promise<void> | null = null;
+let localUtterance: SpeechSynthesisUtterance | null = null;
+let localWatchdog: ReturnType<typeof setTimeout> | null = null;
+
+// Never choose a network voice. Only an installed, explicitly local pt-BR voice.
+export function localPortugueseVoice(): SpeechSynthesisVoice | undefined {
+  if(typeof window==='undefined'||!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined')return;
+  return window.speechSynthesis.getVoices().find(v=>v.localService===true && v.lang.toLowerCase().replace('_','-')==='pt-br');
+}
+
 
 /** Only a stream ending in the active conversation may trigger autoplay. */
 export function shouldAutoplayFinishedReply(
@@ -53,6 +62,8 @@ export function shouldAutoplayFinishedReply(
 }
 
 function teardown(): void {
+  if(localWatchdog!==null){clearTimeout(localWatchdog);localWatchdog=null;}
+  if(localUtterance){localUtterance.onend=null;localUtterance.onerror=null;localUtterance.onstart=null;localUtterance=null;window.speechSynthesis.cancel();}
   if (audio) {
     // Detach first: clearing src re-runs the media load algorithm, which fails
     // on an empty source and dispatches an `error` event. With the handler
@@ -83,14 +94,15 @@ export const useTtsStore = create<TtsStore>((set, get) => ({
   autoSpokenId: null,
 
   ensureHealth: () => {
+    if(localPortugueseVoice()){set({available:true});return Promise.resolve();}
     if (healthProbe) return healthProbe;
     healthProbe = fetchTtsHealth()
       .then((health) => {
-        set({ available: health.available });
+        set({ available: health.available || !!localPortugueseVoice() });
         if (!health.available) healthProbe = null;
       })
       .catch(() => {
-        set({ available: false });
+        set({ available: !!localPortugueseVoice() });
         healthProbe = null;
       });
     return healthProbe;
@@ -109,6 +121,19 @@ export const useTtsStore = create<TtsStore>((set, get) => ({
     teardown();
     set({ state: 'loading', speakingId: id, error: null, errorId: null });
 
+    const voice=localPortugueseVoice();
+    if(voice){
+      try{
+        const utterance=new SpeechSynthesisUtterance(trimmed);
+        localUtterance=utterance;utterance.voice=voice;utterance.lang='pt-BR';
+        utterance.onstart=()=>{if(mine===token)set({state:'speaking',speakingId:id});};
+        utterance.onend=()=>{if(mine!==token)return;teardown();set({state:'idle',speakingId:null});};
+        utterance.onerror=()=>{if(mine!==token)return;teardown();set({state:'idle',speakingId:null,error:'Falha na voz local do Windows.',errorId:id});};
+        localWatchdog=setTimeout(()=>{if(mine!==token)return;teardown();set({state:'idle',speakingId:null,error:'Tempo limite de reprodução local.',errorId:id});},Math.min(180000,Math.max(15000,trimmed.length*180)));
+        window.speechSynthesis.speak(utterance);
+      }catch{teardown();set({state:'idle',speakingId:null,error:'Voz local indisponível.',errorId:id});}
+      return;
+    }
     const ac = new AbortController();
     controller = ac;
 
