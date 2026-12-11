@@ -4,6 +4,7 @@ const contexts=[{id:'personal',title:'Pessoal',description:'Preferências, rotin
 type Scope=typeof contexts[number]['id'];
 type Fields={title:string;content:string;classification:'private'|'public';source:string};
 type Entry=Fields&{id:string;scope:Scope;revision:number;updated_at:string;document?:{filename:string;format:string;characters:number;units:{label:string;start:number;end:number}[];warnings:string[];sha256:string;origin?:{provider:string;account:string;file_id:string}}};
+type Suggestion={id:string;revision:number;kind:string;title:string;content:string;source:string};
 type Hit={id:string;title:string;classification:string;source:string;excerpt:string;offset:number;score:number;locator?:string;match?:string;matched_terms?:string[]};
 const blank:Fields={title:'',content:'',classification:'private',source:''};
 const origins=['http://localhost:5173','http://127.0.0.1:5173','http://localhost:8000','http://127.0.0.1:8000'];
@@ -16,11 +17,13 @@ async function call<T>(scope:Scope,action:string,body:object):Promise<T>{
 }
 export function KaizenKnowledgePage(){
  const [scope,setScope]=useState<Scope>('personal'),[rows,setRows]=useState<Entry[]>([]),[query,setQuery]=useState(''),[hits,setHits]=useState<Hit[]|null>(null),[editing,setEditing]=useState<Entry|null>(null),[form,setForm]=useState<Fields>(blank),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[msg,setMsg]=useState('');
+ const [suggestions,setSuggestions]=useState<Suggestion[]>([]),[learningReady,setLearningReady]=useState(false);
  const [docBusy,setDocBusy]=useState(false),[reload,setReload]=useState(0);
  const generation=useRef(0);
  const inFlight=useRef(false);
- useEffect(()=>{const epoch=++generation.current;setRows([]);setHits(null);setReady(false);setMsg('');setBusy(true);
+ useEffect(()=>{const epoch=++generation.current;setRows([]);setSuggestions([]);setLearningReady(false);setHits(null);setReady(false);setMsg('');setBusy(true);
   call<{records:Entry[]}>(scope,'list',{}).then(r=>{if(generation.current===epoch){setRows(r.records);setReady(true);}}).catch(e=>{if(generation.current===epoch)setMsg(e.message);}).finally(()=>{if(generation.current===epoch)setBusy(false);});
+   call<{suggestions:Suggestion[]}>(scope,'learning-list',{}).then(r=>{if(generation.current===epoch){setSuggestions(r.suggestions);setLearningReady(true);}}).catch(()=>{if(generation.current===epoch)setLearningReady(false);});
   return ()=>{generation.current++;};
  },[scope,reload]);
  function reset(){setForm(blank);setEditing(null);setShow(false);}
@@ -30,7 +33,7 @@ export function KaizenKnowledgePage(){
   try{
    if(action==='search'){const r=await call<{hits:Hit[]}>(scope,action,body);if(generation.current===epoch)setHits(r.hits);}
    else{await call(scope,action,body);if(generation.current===epoch){reset();setHits(null);setMsg(action==='delete'?'Registro removido da base ativa.':'Registro salvo na memória local.');}
-    const r=await call<{records:Entry[]}>(scope,'list',{});if(generation.current===epoch)setRows(r.records);}
+    const r=await call<{records:Entry[]}>(scope,'list',{});if(generation.current===epoch)setRows(r.records);if(action==='learning-review'){const next=await call<{suggestions:Suggestion[]}>(scope,'learning-list',{});if(generation.current===epoch){setSuggestions(next.suggestions);setLearningReady(true);setMsg('Decisão registrada na memória local.');}}}
   }catch(e){if(generation.current===epoch)setMsg(e instanceof Error?e.message:'Operação indisponível.');}
   finally{inFlight.current=false;if(generation.current===epoch)setBusy(false);}
  }
@@ -42,6 +45,7 @@ export function KaizenKnowledgePage(){
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">{contexts.map(c=><button type="button" key={c.id} disabled={busy||docBusy} aria-pressed={scope===c.id} onClick={()=>switchScope(c.id)} className="hud-panel text-left p-3" style={{borderColor:scope===c.id?'#42c8e2':undefined}}><strong>{c.title}</strong><p className="text-xs mt-1">{c.description}</p></button>)}</div>
  <div className="flex flex-wrap justify-between gap-2 items-center"><h2 className="font-semibold">{contexts.find(c=>c.id===scope)?.title} · {ready?rows.length+' / 100 registros':'Consultando base'}</h2><button className="kaizen-control" disabled={!ready||busy||docBusy} onClick={()=>{reset();setShow(true);}}>Cadastrar conhecimento</button></div>
  <section className="hud-panel p-3"><h2 className="font-semibold">Google Workspace · Suspenso</h2><p className="text-sm mt-1">A integração está preservada para revisão da autenticação unificada. Nenhuma configuração Google necessária agora.</p></section>
+ <section className="hud-panel p-4 space-y-3"><h2 className="font-semibold">Central de Aprendizagem</h2><p className="text-sm">Sugestões privadas aguardam aprovação explícita antes de integrar a memória deste contexto.</p><p className="text-sm">{learningReady?suggestions.length+' aguardando aprovação':'Sugestões indisponíveis ou em consulta'}</p>{suggestions.map(s=><article key={s.id} className="rounded border p-3 space-y-2"><strong className="break-words">{s.title}</strong><p className="text-xs">{{correction:'Correção',preference:'Preferência',lesson:'Lição aprendida',knowledge:'Conhecimento'}[s.kind as 'correction'|'preference'|'lesson'|'knowledge']||s.kind} · {s.source||'Sem referência'}</p><p className="text-sm whitespace-pre-wrap break-words">{s.content}</p><div className="flex flex-wrap gap-2">{(['approve','reject'] as const).map(decision=><button key={decision} type="button" className="kaizen-control" disabled={busy||docBusy||!ready||!learningReady} onClick={()=>{if(window.confirm(decision==='approve'?'Aprovar este conteúdo como memória privada?':'Descartar esta sugestão?'))void run('learning-review',{id:s.id,revision:s.revision,decision,confirmed:true});}}>{decision==='approve'?'Aprovar':'Rejeitar'}</button>)}</div></article>)}</section>
  <KaizenDocumentImport key={scope} scope={scope} disabled={!ready||busy||docBusy} onBusy={setDocBusy} onSaved={()=>setReload(v=>v+1)}/>
  {msg&&<p role="status" className="hud-panel p-3 text-sm">{msg}</p>}
  {show&&<form className="hud-panel p-4 space-y-3" onSubmit={e=>{e.preventDefault();void run(editing?'update':'create',editing?{...form,id:editing.id,revision:editing.revision}:form);}}>
