@@ -22,22 +22,14 @@ function getGreeting(): string {
 }
 
 
-function Presence({status,blocked,onModel}:{status:string;blocked:boolean;onModel:()=>void}) {
-  return <section className="kaizen-presence" aria-label="Kaizen Presence">
+function Presence({status,blocked,onModel,compact}:{status:string;blocked:boolean;onModel:()=>void;compact:boolean}) {
+  return <section className="kaizen-presence" data-compact={compact} aria-label="Kaizen Presence">
     <div className="presence-stage" aria-hidden="true">
       <div className="presence-sphere"><div className="presence-ribbon"/><div className="presence-ribbon"/><div className="presence-ribbon"/><div className="presence-glint"/></div>
     </div>
     <span className="presence-state" role="status">{status}</span>
-    <h1>{getGreeting()}.</h1><p>Estou aqui. Como posso ajudar?</p>
+    {!compact && <><h1>{getGreeting()}.</h1><p>Estou aqui. Como posso ajudar?</p></>}
     {blocked && <button className="kaizen-control" onClick={onModel}>Escolher modelo compatível</button>}
-  </section>;
-}
-
-function ExecutionStrip({processing,speaking,status,tools}:{processing:boolean;speaking:boolean;status:string;tools:number}) {
-  return <section className="kaizen-execution-strip" data-active={processing || speaking} aria-label="Estado da sessão">
-    <div className="kaizen-execution-symbol" aria-hidden="true"><span/></div>
-    <div><strong>{speaking?'Reproduzindo voz':processing?'Processando solicitação':'Espaço de resultados'}</strong><small>{status}</small></div>
-    {processing && <span className="kaizen-execution-meta">{tools ? tools+' chamada(s) de ferramenta nesta execução' : 'Gerando resposta'}</span>}
   </section>;
 }
 
@@ -137,7 +129,7 @@ export function ChatArea() {
       shouldAutoScroll.current = true;
     }
     wasStreaming.current = isCurrentChatStreaming;
-    if (!voiceSession && shouldAutoScroll.current && listRef.current) {
+    if (shouldAutoScroll.current && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages, currentStreamContent, isCurrentChatStreaming, voiceSession]);
@@ -250,21 +242,19 @@ export function ChatArea() {
           </button>
         </div>
       )}
+      <div className="presence-permanent shrink-0" data-expanded={isEmpty}><Presence compact={!isEmpty} status={status} blocked={!!blocked} onModel={()=>setCommandPaletteOpen(true)}/></div>
       <div
         ref={listRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto"
+        className={`overflow-y-auto min-h-0 ${isEmpty ? "shrink-0" : "flex-1"}`}
       >
         <div className="kaizen-workspace">
-          {(!isEmpty && voiceSession) && <div className="presence-live-stage"><Presence status={status} blocked={!!blocked} onModel={()=>setCommandPaletteOpen(true)}/></div>}
           {isEmpty ? (
             <div className="kaizen-workspace-intro">
-              <Presence status={status} blocked={!!blocked} onModel={()=>setCommandPaletteOpen(true)}/>
               {capacityNotice && <div className="kaizen-capacity-alert" role="status"><span>{capacityNotice}</span><button className="kaizen-control" onClick={()=>setCommandPaletteOpen(true)}>Escolher modelo</button></div>}
             </div>
           ) : (
           <div className="kaizen-results">
-            <ExecutionStrip processing={isCurrentChatStreaming} speaking={ttsState === "speaking"} status={status} tools={isCurrentChatStreaming ? streamState.activeToolCalls?.length ?? 0 : 0}/>
             {capacityNotice && <p role="status" className="text-xs px-3 py-2 mb-3 rounded-lg" style={{color:"var(--color-text-secondary)",border:"1px solid var(--color-border)"}}>{capacityNotice}</p>}
             {messages.map((msg, i) => {
               const isLastAssistant =
