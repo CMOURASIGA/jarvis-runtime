@@ -38,8 +38,8 @@ try {
     $node = (Get-Command node -ErrorAction Stop).Source
     $frontend = Start-Process -FilePath $node -ArgumentList @('node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5173','--strictPort') -WorkingDirectory $front -PassThru -NoNewWindow
     Wait-Local 'http://127.0.0.1:5173/' $frontend
-    Write-Host 'Kaizen disponivel: http://127.0.0.1:5173 (Ctrl+C para encerrar)'
-    Start-Process 'http://127.0.0.1:5173'
+    Write-Host 'Kaizen disponivel: http://localhost:5173 (Ctrl+C para encerrar)'
+    Start-Process 'http://localhost:5173'
     while (-not $backend.HasExited -and -not $frontend.HasExited) { Start-Sleep -Seconds 1 }
     throw 'Um dos servicos encerrou. Consulte o terminal.'
 } finally {
