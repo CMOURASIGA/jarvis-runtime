@@ -213,3 +213,24 @@ def test_local_inference_transport_is_fixed(isolated, monkeypatch):
     monkeypatch.setattr(httpx, "Client", client)
     assert m._infer_local({"context":"Dados fictícios","query":"Pergunta fictícia"}, "gemma3:1b") == "Resposta local"
     assert len(calls) == 1
+
+
+def test_profile_scoped_and_reviewed(isolated, monkeypatch):
+    data = {"name":"Nome sintético","role":"Gestão fictícia","style":"concise","revision":0}
+    saved = m.execute("professional","profile-save",data)["profile"]
+    assert saved["revision"] == 1
+    assert m.execute("professional","profile-get",{})["profile"] == saved
+    assert m.execute("personal","profile-get",{})["profile"]["name"] == ""
+    assert b"Nome sint" not in (isolated/"profile-professional.dpapi").read_bytes()
+    with pytest.raises(RuntimeError):
+        m.execute("professional","profile-save",data)
+    m.execute("professional","create",fields(content="Cronograma fictício"))
+    snap = m.execute("professional","local-preview",{"query":"cronograma"})
+    assert "Nome sintético" in snap["context"]
+    assert "Nome sintético" not in m.public_snapshot("professional","cronograma")["context"]
+    m.execute("professional","profile-save",dict(data,revision=1,style="detailed"))
+    monkeypatch.setattr(m,"_infer_local",lambda *a:pytest.fail("Stale context must not be sent"))
+    with pytest.raises(RuntimeError):
+        m.execute("professional","local-answer",{"query":"cronograma","digest":snap["digest"],"consent":True,"model":"gemma3:1b"})
+    assert m.execute("professional","profile-delete",{"revision":2})["deleted"]
+    assert m.execute("professional","profile-get",{})["profile"]["name"] == ""
