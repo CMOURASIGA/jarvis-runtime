@@ -283,6 +283,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
     abortRef.current = controller;
 
     let accumulatedContent = '';
+    let replySucceeded=true;
     let usage: TokenUsage | undefined;
     let complexity: { score: number; tier: string; suggested_max_tokens: number } | undefined;
     let audioMeta: { url: string } | undefined;
@@ -521,6 +522,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
       }
       }
     } catch (err: any) {
+      replySucceeded=false;
       if (err.name === 'AbortError') {
         // User cancelled or model switch — keep whatever was accumulated
         if (!accumulatedContent) accumulatedContent = remoteRequest ? 'Exibição interrompida. A Cloudflare pode concluir e contabilizar a solicitação já enviada.' : 'Geração interrompida.';
@@ -538,6 +540,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
       useAppStore.getState().setLiveEnergy(null);
     } finally {
       if (!accumulatedContent) {
+        replySucceeded=false;
         accumulatedContent = 'Nenhuma resposta foi gerada. Verifique a disponibilidade do modelo e tente novamente.';
       }
       const totalMs = Date.now() - startTime;
@@ -597,6 +600,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
           .catch(() => {});
       }
     }
+    return replySucceeded&&!controller.signal.aborted?{conversationId:convId,messageId:assistantMsg.id}:undefined;
   }, [
     input,
     publicSession,
@@ -628,6 +632,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
     setLive(false);
     setLiveStatus('');
     discard();
+    document.documentElement.style.removeProperty('--kaizen-mic-level');
     useTtsStore.getState().stop();
   },[discard]);
   const stopLiveRef=useRef(stopLive);
@@ -653,6 +658,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
     const mine=liveGeneration.current;
     setLiveStatus('Preparando microfone');
     await startRecording({
+      onLevel:level=>{if(mine===liveGeneration.current)document.documentElement.style.setProperty('--kaizen-mic-level',String(level));},
       onEnd:()=>{if(mine===liveGeneration.current){stopLive();toast.info('Sessão de voz encerrada.');}},
       onText:async(text)=>{
         if(!liveRef.current||mine!==liveGeneration.current)return;
@@ -660,14 +666,12 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
         turnRef.current=true;
         setInput(text);
         setLiveStatus('Processando');
-        const before=useAppStore.getState().messages;
-        const previous=before[before.length-1]?.id;
         try{
-          await sendRef.current(text);
+          const result=await sendRef.current(text);
           if(!liveRef.current||mine!==liveGeneration.current)return;
           const after=useAppStore.getState().messages;
           const last=after[after.length-1];
-          if(!last||last.role!=='assistant'||last.id===previous||!last.content.trim()){
+          if(!result||useAppStore.getState().activeId!==result.conversationId||!last||last.role!=='assistant'||last.id!==result.messageId||!last.content.trim()){
             stopLive();return;
           }
           const tts=useTtsStore.getState();
