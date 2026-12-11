@@ -598,7 +598,7 @@ export function InputArea() {
   };
 
   return (
-    <div data-kaizen-speech={speechState} className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
+    <div data-kaizen-speech={speechState} className="kaizen-composer px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
         {!memoryDraft&&<div className="flex flex-wrap gap-2"><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{setMemoryDraft({scope:'personal',mode:'lookup',text:input.trim()});setInput('');}}>Consultar ou salvar na memória</button>{messages.length>0&&messages[messages.length-1].role==='assistant'&&<button type="button" className="kaizen-control" disabled={streamState.isStreaming||!!input.trim()} onClick={()=>setMemoryDraft({scope:'personal',mode:'save',text:messages[messages.length-1].content.slice(0,16000)})}>Salvar última resposta na memória</button>}</div>}
         {!memoryDraft&&learningHint(input)&&<div className="hud-panel p-2 flex flex-wrap items-center gap-2 text-xs"><span>Possível aprendizagem identificada localmente. Você pode revisar ou enviar a mensagem normalmente.</span><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{const hint=learningHint(input);if(hint)setMemoryDraft(hint);}}>Revisar sugestão de aprendizagem</button></div>}
@@ -648,7 +648,7 @@ export function InputArea() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={selectedModel ? 'Digite ou fale com o Kaizen...' : 'Selecione um modelo (Ctrl+K)...'}
+          placeholder={selectedModel ? 'Fale com o Orquestrador...' : 'Selecione um modelo (Ctrl+K)...'}
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}
@@ -678,10 +678,10 @@ export function InputArea() {
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{
                 background: input.trim() ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
-                color: input.trim() ? 'white' : 'var(--color-text-tertiary)',
+                color: input.trim() ? 'var(--color-on-accent)' : 'var(--color-text-tertiary)',
               }}
             >
-              <Send size={16} />
+              <span className="inline-flex items-center gap-2"><Send size={16} /> <span className="hidden sm:inline">Enviar</span></span>
             </button>
           </div>
         )}
