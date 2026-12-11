@@ -145,3 +145,24 @@ def test_learning_reject_and_revision(isolated):
     assert m.execute("personal","learning-review",dict(review,revision=1))["rejected"]
     assert m.execute("personal","learning-list",{})["suggestions"] == []
     assert m.execute("personal","list",{})["records"] == []
+
+
+def test_learning_edit_requires_fresh_approval_and_persists(isolated):
+    body = {"kind":"correction","title":"Prazo","content":"Cronograma antigo","source":"Teste sintético"}
+    row = m.execute("professional","learning-suggest",body)["suggestion"]
+    assert b"Cronograma antigo" not in (isolated/"learning-professional.dpapi").read_bytes()
+    edit = dict(body,id=row["id"],revision=1,content="Cronograma atualizado")
+    revised = m.execute("professional","learning-edit",edit)["suggestion"]
+    assert revised["revision"] == 2 and revised["id"] == row["id"]
+    assert m.execute("professional","learning-list",{})["suggestions"] == [revised]
+    assert m.execute("professional","search",{"query":"cronograma"})["hits"] == []
+    with pytest.raises(RuntimeError):
+        m.execute("professional","learning-edit",edit)
+    decision = {"id":row["id"],"revision":1,"decision":"approve","confirmed":True}
+    with pytest.raises(RuntimeError):
+        m.execute("professional","learning-review",decision)
+    record = m.execute("professional","learning-review",dict(decision,revision=2))["record"]
+    assert record["content"] == "Cronograma atualizado"
+    assert m.execute("professional","list",{})["records"] == [record]
+    assert m.execute("professional","delete",{"id":record["id"],"revision":2})["deleted"]
+    assert m.execute("professional","search",{"query":"cronograma"})["hits"] == []
