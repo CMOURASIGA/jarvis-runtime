@@ -84,7 +84,7 @@ function useResearchCorpusSync(enabled: boolean): {
   return state;
 }
 
-export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
+export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boolean;onVoiceState?:(live:boolean,state:string)=>void} = {}) {
   const [live,setLive]=useState(false);
   const liveRef=useRef(false);
   const turnRef=useRef(false);
@@ -127,6 +127,8 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
     stopRecording,
     discard,
   } = useSpeech();
+
+  useEffect(()=>{onVoiceState?.(live,speechState);},[onVoiceState,live,speechState]);
 
   // Abort in-flight stream when the user switches models mid-generation.
   // This prevents errors from trying to continue a stream with a stale model.
