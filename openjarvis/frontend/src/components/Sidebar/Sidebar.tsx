@@ -17,6 +17,7 @@ import {
   Loader2,
   ScrollText,
   Database,
+  ListTodo,
 } from 'lucide-react';
 import { ConversationList } from './ConversationList';
 import { useAppStore } from '../../lib/store';
@@ -54,7 +55,7 @@ export function Sidebar() {
     go('/');
   };
 
-  const icons = {'/':MessageSquare,'/dashboard':BarChart3,'/data-sources':Database,'/agents':Bot,'/logs':ScrollText,'/settings':Settings,'/get-started':Rocket};
+  const icons = {'/':MessageSquare,'/dashboard':BarChart3,'/data-sources':Database,'/agents':Bot,'/tasks':ListTodo,'/logs':ScrollText,'/settings':Settings,'/get-started':Rocket};
 
 
   return (

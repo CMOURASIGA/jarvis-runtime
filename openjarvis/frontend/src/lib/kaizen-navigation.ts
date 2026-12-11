@@ -1,5 +1,6 @@
 export const KAIZEN_SECTIONS = [
   {path:'/', label:'Conversas', group:'Uso diário', description:'Conversar e consultar seu histórico.', status:'Piloto homologado'},
+  {path:'/tasks', label:'Tarefas', group:'Uso diário', description:'Atividades, prioridades, prazos e responsáveis.', status:'Piloto local'},
   {path:'/dashboard', label:'Painel técnico', group:'Gestão e diagnóstico', description:'Indicadores locais de energia, custo e rastreamento.', status:'Em avaliação'},
   {path:'/data-sources', label:'Fontes de dados', group:'Conhecimento e automação', description:'Memória manual e consulta local de conhecimento por contexto.', status:'Piloto local em homologação'},
   {path:'/agents', label:'Agentes', group:'Conhecimento e automação', description:'Perfis especializados, contexto e execução manual revisada.', status:'Piloto manual'},

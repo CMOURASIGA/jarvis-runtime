@@ -5,6 +5,7 @@ import { ChatPage } from './pages/ChatPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { KaizenGuidePage } from './pages/KaizenGuidePage';
+import { KaizenTasksPage } from './pages/KaizenTasksPage';
 import { KaizenAgentsPage } from './pages/KaizenAgentsPage';
 import { KaizenKnowledgePage } from './pages/KaizenKnowledgePage';
 import { LogsPage } from './pages/LogsPage';
@@ -147,6 +148,7 @@ export default function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="get-started" element={<KaizenGuidePage />} />
           <Route path="data-sources" element={<KaizenKnowledgePage />} />
+          <Route path="tasks" element={<KaizenTasksPage />} />
           <Route path="agents" element={<KaizenAgentsPage />} />
           <Route path="logs" element={<LogsPage />} />
         </Route>
