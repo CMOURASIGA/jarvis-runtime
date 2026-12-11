@@ -162,3 +162,7 @@
 .presence-consent p { max-height:160px; overflow:auto; }
 .presence-voice-bar { padding:2px 0 10px; }
 @media(max-height:650px){.kaizen-presence[data-compact="true"] .presence-stage{width:70px}.kaizen-presence[data-compact="true"]{padding:4px 0}.presence-permanent[data-expanded="true"] .presence-stage{width:min(48cqw,180px,25vh)}}
+
+/* Measured microphone amplitude, not a simulated audio waveform. */
+.kaizen-chat:has([data-kaizen-speech="recording"]) .presence-sphere { animation:none; transform:scale(calc(.96 + var(--kaizen-mic-level,0)*.17)); filter:brightness(calc(1.05 + var(--kaizen-mic-level,0)*.6)); transition:transform 90ms linear,filter 90ms linear; }
+@media(prefers-reduced-motion:reduce){.kaizen-chat:has([data-kaizen-speech="recording"]) .presence-sphere{transform:none;transition:none;filter:none}}
