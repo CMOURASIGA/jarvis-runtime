@@ -41,3 +41,44 @@
 .kaizen-control:disabled { opacity: .55; cursor: not-allowed; }
 .kaizen-brand small { letter-spacing: .08em; }
 @media (prefers-reduced-motion: reduce) { .kaizen-control { transition: none; } }
+
+/* Orchestrator workspace: responsive radar and operational results. */
+.kaizen-chat { --chat-max-width: 1100px; }
+.kaizen-workspace { width: min(100%, 1100px); margin-inline: auto; padding: 12px clamp(12px, 3vw, 32px) 24px; }
+.kaizen-radar { position: relative; width: min(100%, 560px); aspect-ratio: 1 / 1; margin: 0 auto; }
+.kaizen-radar-lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--color-accent); stroke-width: .22; opacity: .45; pointer-events: none; }
+.kaizen-radar-core { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 40%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #85e8fc 0%, #219fc1 38%, #0c405b 74%, #123044 100%); color: #05131c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent) 18%, transparent); text-align: center; }
+.kaizen-radar-core strong { font-size: clamp(11px, 2.1cqw, 19px); letter-spacing: .12em; }
+.kaizen-radar-core span { font-size: clamp(11px, 1.5cqw, 14px); color: #071822; background: #a9eaf6; border-radius: 12px; padding: 3px 8px; }
+.kaizen-radar-node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 72px; max-width: 125px; padding: 5px; cursor: pointer; border: 1px solid transparent; border-radius: 8px; color: var(--color-text); background: var(--color-bg); }
+.kaizen-radar-node:hover { border-color: var(--color-accent); background: var(--color-bg-secondary); }
+.kaizen-radar-node strong { font-size: 14px; }
+.kaizen-radar-node small { font-size: 12px; color: var(--color-text-secondary); overflow-wrap: anywhere; text-align: center; }
+.kaizen-node-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--color-accent); background: var(--color-bg); }
+.kaizen-node-dot.active { background: var(--color-success); border-color: var(--color-success); }
+.kaizen-workspace-intro { display: grid; gap: 10px; text-align: center; justify-items: center; }
+.kaizen-workspace-intro h2 { font-size: 24px; font-weight: 600; }
+.kaizen-workspace-intro p { color: var(--color-text-secondary); font-size: 14px; }
+.kaizen-capacity-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px; border: 1px solid var(--color-border); border-radius: 10px; font-size: 13px; color: var(--color-text-secondary); }
+.kaizen-results { min-width: 0; }
+.kaizen-result-card { padding: clamp(12px, 2vw, 22px); background: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: 14px; }
+.kaizen-result-card .prose { font-size: 15px; line-height: 1.65; }
+.kaizen-result-card .prose table { display: block; overflow-x: auto; }
+.kaizen-result-card button { opacity: 1; }
+.kaizen-composer { flex-shrink: 0; max-height: 48%; overflow-y: auto; }
+.kaizen-composer textarea { min-height: 38px; font-size: 15px; }
+.kaizen-top { grid-template-columns: minmax(40px,1fr) auto minmax(0,1.5fr); }
+@container (max-width: 600px) {
+  .kaizen-top { grid-template-columns: 1fr; }
+  .kaizen-radar-node { min-width: 58px; max-width: 82px; padding: 3px; }
+  .kaizen-radar-node strong { font-size: 12px; }
+  .kaizen-radar-node small { font-size: 11px; }
+  .kaizen-radar-core strong { letter-spacing: .04em; }
+  .kaizen-radar-core span { font-size: 10px; padding: 2px 4px; }
+}
+@container (max-width: 340px) {
+  .kaizen-radar { aspect-ratio: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kaizen-radar-lines { display: none; }
+  .kaizen-radar-core { position: static; transform: none; grid-column: 1 / -1; justify-self: center; width: 48%; }
+  .kaizen-radar-node { position: static; transform: none; max-width: none; border-color: var(--color-border); }
+}
