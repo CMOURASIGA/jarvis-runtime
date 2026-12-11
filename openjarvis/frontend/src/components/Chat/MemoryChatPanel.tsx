@@ -2,8 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {knowledgeCall,scopes,type MemoryDraft,type Hit,type Preview} from '../../lib/kaizen-memory-chat';
 type Props={draft:MemoryDraft;onClose:()=>void};
 export function MemoryChatPanel({draft,onClose}:Props){
- const [scope,setScope]=useState(draft.scope),[mode,setMode]=useState(draft.mode),[text,setText]=useState(draft.text),[title,setTitle]=useState(''),[source,setSource]=useState(''),[classification,setClassification]=useState<'private'|'public'>('private');
- const [learning,setLearning]=useState(false),[kind,setKind]=useState('correction');
+ const [scope,setScope]=useState(draft.scope),[mode,setMode]=useState(draft.mode),[text,setText]=useState(draft.text),[title,setTitle]=useState(draft.learningTitle||''),[source,setSource]=useState(''),[classification,setClassification]=useState<'private'|'public'>('private');
+ const [learning,setLearning]=useState(!!draft.learningKind),[kind,setKind]=useState<string>(draft.learningKind||'correction');
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[hits,setHits]=useState<Hit[]|null>(null),[preview,setPreview]=useState<Preview|null>(null),[answer,setAnswer]=useState(''),[approved,setApproved]=useState(false);
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>controller.current?.abort(),[]);
