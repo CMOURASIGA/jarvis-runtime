@@ -10,20 +10,20 @@
 
 @layer base {
   :root {
-    --color-bg: #f9f9f9;
-    --color-bg-secondary: #f4f4f5;
-    --color-bg-tertiary: #e4e4e7;
+    --color-bg: #f4f7fa;
+    --color-bg-secondary: #eaf0f5;
+    --color-bg-tertiary: #dce5ed;
     --color-surface: #ffffff;
     --color-sidebar: rgba(250, 250, 250, 0.85);
     --color-border: rgba(0, 0, 0, 0.08);
     --color-border-subtle: rgba(0, 0, 0, 0.04);
 
-    --color-text: #09090b;
-    --color-text-secondary: #71717a;
-    --color-text-tertiary: #a1a1aa;
+    --color-text: #172b3b;
+    --color-text-secondary: #43566a;
+    --color-text-tertiary: #526477;
     --color-text-inverse: #fafafa;
 
-    --color-accent: #0891b2;
+    --color-accent: #08738b;
     --color-accent-hover: #0e7490;
     --color-accent-subtle: rgba(8, 145, 178, 0.08);
     --color-accent-glow: rgba(8, 145, 178, 0.25);
@@ -40,14 +40,14 @@
     --color-warning: #ca8a04;
     --color-error: #dc2626;
 
-    --color-code-bg: #f4f4f5;
+    --color-code-bg: #eaf0f5;
     --color-input-bg: #ffffff;
     --color-input-border: #d4d4d8;
 
-    --color-user-bubble: #0891b2;
+    --color-user-bubble: #08738b;
     --color-user-bubble-text: #ffffff;
     --color-on-accent: #ffffff;
-    --color-disabled-bg: #e4e4e7;
+    --color-disabled-bg: #dce5ed;
 
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
@@ -62,27 +62,27 @@
     --sidebar-width: 260px;
     --chat-max-width: 720px;
 
-    --font-display: 'Chakra Petch', 'Space Grotesk', system-ui, sans-serif;
-    --font-hud: 'IBM Plex Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+    --font-display: system-ui, 'Segoe UI', sans-serif;
+    --font-hud: ui-monospace, 'Cascadia Code', monospace;
 
     color-scheme: light;
   }
 
   .dark {
-    --color-bg: #0a0a0b;
-    --color-bg-secondary: #121214;
-    --color-bg-tertiary: #18181b;
-    --color-surface: #121214;
+    --color-bg: #070b11;
+    --color-bg-secondary: #102331;
+    --color-bg-tertiary: #192e40;
+    --color-surface: #102331;
     --color-sidebar: rgba(12, 12, 14, 0.72);
     --color-border: rgba(255, 255, 255, 0.09);
     --color-border-subtle: rgba(255, 255, 255, 0.05);
 
-    --color-text: #ededef;
-    --color-text-secondary: #8d8d93;
-    --color-text-tertiary: #5c5c63;
-    --color-text-inverse: #0a0a0b;
+    --color-text: #e8edf2;
+    --color-text-secondary: #bdcbd7;
+    --color-text-tertiary: #a1b4c5;
+    --color-text-inverse: #070b11;
 
-    --color-accent: #22d3ee;
+    --color-accent: #42c8e2;
     --color-accent-hover: #67e8f9;
     --color-accent-subtle: rgba(34, 211, 238, 0.1);
     --color-accent-glow: rgba(34, 211, 238, 0.3);
@@ -117,20 +117,20 @@
 
   @media (prefers-color-scheme: dark) {
     :root:not(.light) {
-      --color-bg: #0a0a0b;
-      --color-bg-secondary: #121214;
-      --color-bg-tertiary: #18181b;
-      --color-surface: #121214;
+      --color-bg: #070b11;
+      --color-bg-secondary: #102331;
+      --color-bg-tertiary: #192e40;
+      --color-surface: #102331;
       --color-sidebar: rgba(12, 12, 14, 0.72);
       --color-border: rgba(255, 255, 255, 0.09);
       --color-border-subtle: rgba(255, 255, 255, 0.05);
 
-      --color-text: #ededef;
-      --color-text-secondary: #8d8d93;
-      --color-text-tertiary: #5c5c63;
-      --color-text-inverse: #0a0a0b;
+      --color-text: #e8edf2;
+      --color-text-secondary: #bdcbd7;
+      --color-text-tertiary: #a1b4c5;
+      --color-text-inverse: #070b11;
 
-      --color-accent: #22d3ee;
+      --color-accent: #42c8e2;
       --color-accent-hover: #67e8f9;
       --color-accent-subtle: rgba(34, 211, 238, 0.1);
       --color-accent-glow: rgba(34, 211, 238, 0.3);
@@ -265,7 +265,7 @@
   .hljs-comment,
   .hljs-quote,
   .hljs-deletion,
-  .hljs-meta { color: #a1a1aa; }
+  .hljs-meta { color: #526477; }
 
   .hljs-number,
   .hljs-regexp,
@@ -753,4 +753,43 @@
   color: var(--color-on-accent, #ffffff);
   background: var(--color-accent);
   text-decoration: none;
+}
+
+
+/* Kaizen shared design tokens and accessible interaction defaults. */
+:root, .dark {
+  --background: var(--color-bg);
+  --foreground: var(--color-text);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-text);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-on-accent);
+  --secondary: var(--color-bg-secondary);
+  --secondary-foreground: var(--color-text);
+  --muted: var(--color-bg-secondary);
+  --muted-foreground: var(--color-text-secondary);
+  --accent: var(--color-bg-tertiary);
+  --accent-foreground: var(--color-text);
+  --border: var(--color-border);
+  --input: var(--color-input-border);
+  --ring: var(--color-accent);
+  --sidebar: var(--color-bg-secondary);
+  --sidebar-foreground: var(--color-text);
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent) !important;
+  outline-offset: 3px;
+}
+:where(input, select, textarea) { color: var(--color-text); accent-color: var(--color-accent); }
+select option { background: var(--color-surface); color: var(--color-text); }
+.hud-panel { background: var(--color-surface); }
+.hud-panel :where(label, p, small) { overflow-wrap: anywhere; }
+.hud-panel :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.hud-panel :where(input:not([type=checkbox]):not([type=radio]), select, textarea) { border-color: var(--color-input-border); }
+.hud-backdrop::before, .hud-reticle::before, .hud-reticle::after { animation: none; }
+.hud-backdrop::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
