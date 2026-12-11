@@ -105,7 +105,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeId = useAppStore((s) => s.activeId);
-  useEffect(()=>setMemoryDraft(null),[activeId]);
+  useEffect(()=>{setMemoryDraft(null);consentRef.current?.(false);consentRef.current=null;setConsent(null);},[activeId]);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const streamState = useAppStore((s) => s.streamState);
   const messages = useAppStore((s) => s.messages);
@@ -152,7 +152,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
     prevModelRef.current = selectedModel;
   }, [selectedModel, streamState.isStreaming, resetStream]);
 
-  const micDisabled = live || !!memoryDraft || !speechEnabled || !speechAvailable || streamState.isStreaming;
+  const micDisabled = live || !!consent || !!memoryDraft || !speechEnabled || !speechAvailable || streamState.isStreaming;
   const micReason: 'not-enabled' | 'no-backend' | 'streaming' | undefined =
     !speechEnabled ? 'not-enabled'
     : !speechAvailable ? 'no-backend'
@@ -198,6 +198,8 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
 
   const sendMessage = useCallback(async (spoken?: string) => {
     if(consentRef.current)return;
+    const requestConversation=useAppStore.getState().activeId;
+    const requestGeneration=liveGeneration.current;
     const content = (spoken ?? input).trim();
     if (!content || useAppStore.getState().streamState.isStreaming || memoryDraft) return;
     const command=memoryCommand(content);
@@ -232,14 +234,15 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
         let message='';approvePublicRequest(content,publicHistory,researchRequested,m=>{message=m;return false;});
         approved=await new Promise<boolean>(resolve=>{consentRef.current=resolve;setConsent({message,resolve});});
       }
-      if (!approved || useAppStore.getState().selectedModel!==selectedModel) {
+      if (!approved || useAppStore.getState().selectedModel!==selectedModel || useAppStore.getState().activeId!==requestConversation || (spoken!==undefined && (!liveRef.current || liveGeneration.current!==requestGeneration))) {
         toast.info('Envio cancelado. Nenhuma solicitação foi enviada.');
         return;
       }
     }
+    if(useAppStore.getState().activeId!==requestConversation || useAppStore.getState().streamState.isStreaming)return;
     setInput('');
 
-    let convId = useAppStore.getState().activeId;
+    let convId = requestConversation;
     if (!convId) {
       convId = createConversation(selectedModel);
     }
@@ -576,7 +579,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
-      if(spoken!==undefined && liveRef.current)useTtsStore.getState().markAutoSpoken(assistantMsg.id);
+      if(spoken!==undefined)useTtsStore.getState().markAutoSpoken(assistantMsg.id);
       resetStream();
       useAppStore.getState().addLogEntry({
         timestamp: Date.now(), level: 'info', category: 'chat',
@@ -648,7 +651,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   listenRef.current=async()=>{
     if(!liveRef.current || turnRef.current)return;
     const mine=liveGeneration.current;
-    setLiveStatus('Ouvindo');
+    setLiveStatus('Preparando microfone');
     await startRecording({
       onEnd:()=>{if(mine===liveGeneration.current){stopLive();toast.info('Sessão de voz encerrada.');}},
       onText:async(text)=>{
@@ -686,7 +689,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   };
   const toggleLive=async()=>{
     if(liveRef.current){stopLive();return;}
-    if(voiceBlocked||!speechAvailable||!selectedModel||streamState.isStreaming||memoryDraft||deepResearch||input.trim()||speechState!=='idle')return;
+    if(voiceBlocked||!speechAvailable||!selectedModel||streamState.isStreaming||consentRef.current||memoryDraft||deepResearch||input.trim()||speechState!=='idle')return;
     if(useTtsStore.getState().state!=='idle'){toast.info('Aguarde o término da reprodução atual.');return;}
     const mine=++liveGeneration.current;
     voiceConversation.current=useAppStore.getState().activeId;
@@ -701,13 +704,13 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if(!live)void sendMessage();
+      if(!live&&!consentRef.current)void sendMessage();
     }
   };
 
   return (
     <div data-kaizen-live={live} data-kaizen-speech={speechState} className="kaizen-composer px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
-      <div className="presence-voice-bar"><button type="button" className="presence-live-button" aria-pressed={live} disabled={!live&&(voiceBlocked||!speechAvailable||streamState.isStreaming||!!memoryDraft||deepResearch||!!input.trim()||speechState!=='idle')} onClick={()=>void toggleLive()}><Mic size={18}/>{live?"Encerrar conversa ao vivo":"Conversar ao vivo"}</button>{live&&<span role="status" className="text-sm">{speechState==="transcribing"?"Transcrevendo":liveStatus}</span>}{!live&&voiceBlocked&&<span className="text-xs">Selecione um modelo disponível para conversar.</span>}</div>
+      <div className="presence-voice-bar"><button type="button" className="presence-live-button" aria-pressed={live} disabled={!live&&(voiceBlocked||!speechAvailable||streamState.isStreaming||!!consent||!!memoryDraft||deepResearch||!!input.trim()||speechState!=='idle')} onClick={()=>void toggleLive()}><Mic size={18}/>{live?"Encerrar conversa ao vivo":"Conversar ao vivo"}</button>{live&&<span role="status" className="text-sm">{speechState==="transcribing"?"Transcrevendo":speechState==="recording"?"Ouvindo":consent?"Aguardando autorização":liveStatus}</span>}{!live&&voiceBlocked&&<span className="text-xs">Selecione um modelo disponível para conversar.</span>}</div>
       {consent && <section className="presence-consent" role="dialog" aria-label="Autorizar processamento externo"><strong>Processamento externo</strong><p className="text-sm whitespace-pre-wrap">{consent.message}</p><div className="flex flex-wrap gap-2"><button className="kaizen-control" onClick={()=>settleConsent(true)}>Autorizar pergunta</button><button className="kaizen-control" onClick={()=>settleConsent(false)}>Cancelar</button></div></section>}
       <div className="presence-utility-row"><button type="button" className="kaizen-control" aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(v=>!v)}>Memória e opções</button>{remote&&<span className="text-xs">Cloudflare · {publicSession?'sessão pública autorizada':'autorização por pergunta'}</span>}{remote&&publicSession&&<button className="kaizen-control" onClick={()=>setPublicSession(false)}>Revogar</button>}</div>
       <fieldset disabled={live} hidden={!optionsOpen && !memoryDraft && !learningHint(input)} className="presence-options mb-2 flex flex-col gap-1 min-w-0">
