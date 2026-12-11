@@ -13,7 +13,7 @@ import {
   resolveChatEngine,
 } from '../../lib/chat-telemetry';
 import { MemoryChatPanel } from './MemoryChatPanel';
-import { memoryCommand,type MemoryDraft } from '../../lib/kaizen-memory-chat';
+import { memoryCommand,learningHint,type MemoryDraft } from '../../lib/kaizen-memory-chat';
 import { MicButton } from './MicButton';
 import { useSpeech } from '../../hooks/useSpeech';
 import type {
@@ -601,6 +601,7 @@ export function InputArea() {
     <div data-kaizen-speech={speechState} className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
         {!memoryDraft&&<div className="flex flex-wrap gap-2"><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{setMemoryDraft({scope:'personal',mode:'lookup',text:input.trim()});setInput('');}}>Consultar ou salvar na memória</button>{messages.length>0&&messages[messages.length-1].role==='assistant'&&<button type="button" className="kaizen-control" disabled={streamState.isStreaming||!!input.trim()} onClick={()=>setMemoryDraft({scope:'personal',mode:'save',text:messages[messages.length-1].content.slice(0,16000)})}>Salvar última resposta na memória</button>}</div>}
+        {!memoryDraft&&learningHint(input)&&<div className="hud-panel p-2 flex flex-wrap items-center gap-2 text-xs"><span>Possível aprendizagem identificada localmente. Você pode revisar ou enviar a mensagem normalmente.</span><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{const hint=learningHint(input);if(hint)setMemoryDraft(hint);}}>Revisar sugestão de aprendizagem</button></div>}
         {memoryDraft&&<MemoryChatPanel draft={memoryDraft} onClose={()=>setMemoryDraft(null)}/>}
         {remote && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>Cloudflare · somente conteúdo público</span><label><input type="checkbox" checked={includePublicContext} onChange={e=>setIncludePublicContext(e.target.checked)} disabled={streamState.isStreaming}/> Incluir contexto público anterior</label><label><input type="checkbox" checked={publicResearch} onChange={e=>setPublicResearch(e.target.checked)} disabled={streamState.isStreaming}/> Pesquisar na web (You.com)</label></div>}
         {!remote && <div className="flex items-center gap-2">
