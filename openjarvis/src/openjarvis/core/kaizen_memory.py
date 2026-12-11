@@ -170,6 +170,8 @@ def execute(scope, action, body, *, provenance=None):
             if set(body)!={"query"} or not isinstance(body["query"],str) or not 1 <= len(body["query"].strip()) <= 500:
                 raise ValueError("Consulta inválida.")
             return {"scope":scope,"hits":_retrieve(rows,body["query"])}
+        if action in ("learning-suggest", "learning-list", "learning-review"):
+            return _learning(path, scope, rows, action, body)
         if action == "create":
             fields = _fields(body)
             if len(rows)>=MAX_RECORDS:
@@ -210,3 +212,53 @@ def execute(scope, action, body, *, provenance=None):
         rows[idx] = row
         _save(path,rows)
         return {"record":row}
+
+
+LEARNING_KINDS = ("correction", "preference", "lesson", "knowledge")
+MAX_PENDING = 100
+
+
+def _learning(path, scope, rows, action, body):
+    # The knowledge lock is already held. Pending data is never retrieved by search.
+    pending_path = path.with_name("learning-" + scope + ".dpapi")
+    pending = _load(pending_path)
+    if action == "learning-list":
+        if body != {}:
+            raise ValueError("Solicitação inválida.")
+        return {"scope": scope, "suggestions": pending}
+    if action == "learning-suggest":
+        if set(body) != {"kind", "title", "content", "source"} or body["kind"] not in LEARNING_KINDS:
+            raise ValueError("Sugestão inválida.")
+        fields = _fields({**{k: body[k] for k in ("title", "content", "source")}, "classification": "private"})
+        key = _norm(fields["content"])
+        if any(_norm(r["content"]) == key for r in rows + pending):
+            raise RuntimeError("Conhecimento ou sugestão já registrado.")
+        if len(pending) >= MAX_PENDING:
+            raise ValueError("Limite de sugestões atingido.")
+        row = dict(fields, id=uuid.uuid4().hex, kind=body["kind"], scope=scope,
+                   revision=1, created_at=datetime.now(timezone.utc).isoformat())
+        pending.append(row)
+        _save(pending_path, pending)
+        return {"suggestion": row}
+    if set(body) != {"id", "revision", "decision", "confirmed"} or body["confirmed"] is not True or type(body["revision"]) is not int or not isinstance(body["id"], str) or body["decision"] not in ("approve", "reject"):
+        raise ValueError("Confirme a decisão explicitamente.")
+    suggestion = next((r for r in pending if r["id"] == body["id"]), None)
+    if suggestion is None:
+        raise LookupError("Sugestão não encontrada neste contexto.")
+    if suggestion["revision"] != body["revision"]:
+        raise RuntimeError("Sugestão alterada. Revise novamente.")
+    if body["decision"] == "reject":
+        _save(pending_path, [r for r in pending if r["id"] != suggestion["id"]])
+        return {"rejected": True}
+    # Same identifier makes approval retry safe if pending cleanup fails.
+    record = next((r for r in rows if r["id"] == suggestion["id"]), None)
+    if record is None:
+        if any(_norm(r["content"]) == _norm(suggestion["content"]) for r in rows):
+            raise RuntimeError("Conhecimento já registrado. Revise a memória existente.")
+        if len(rows) >= MAX_RECORDS:
+            raise ValueError("Limite de registros atingido.")
+        record = dict(suggestion, updated_at=datetime.now(timezone.utc).isoformat())
+        rows.append(record)
+        _save(path, rows)
+    _save(pending_path, [r for r in pending if r["id"] != suggestion["id"]])
+    return {"record": record}
