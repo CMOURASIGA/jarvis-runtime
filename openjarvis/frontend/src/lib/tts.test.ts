@@ -6,7 +6,7 @@ vi.mock('./api', () => ({
 }));
 
 import { synthesizeSpeech, fetchTtsHealth } from './api';
-import { useTtsStore, __resetTtsForTests, shouldAutoplayFinishedReply } from './tts';
+import { useTtsStore, __resetTtsForTests, shouldAutoplayFinishedReply, localPortugueseVoice } from './tts';
 
 const synth = vi.mocked(synthesizeSpeech);
 const health = vi.mocked(fetchTtsHealth);
@@ -250,5 +250,55 @@ describe('autoplay gating', () => {
     expect(
       shouldAutoplayFinishedReply('chat-1', 'chat-2', true, { role: 'assistant', id: 'old' }, null),
     ).toBe(false);
+  });
+});
+
+describe('offline Portuguese voice', () => {
+  const local = {name:'Português local',lang:'pt-BR',localService:true};
+  const remote = {name:'Português remoto',lang:'pt-BR',localService:false};
+  const english = {name:'English local',lang:'en-US',localService:true};
+  class FakeUtterance {
+    voice: unknown;
+    lang = '';
+    onstart: (()=>void)|null = null;
+    onend: (()=>void)|null = null;
+    onerror: (()=>void)|null = null;
+    constructor(public text:string){}
+  }
+  function install(voices:unknown[]) {
+    const speak=vi.fn();
+    const cancel=vi.fn();
+    vi.stubGlobal('SpeechSynthesisUtterance',FakeUtterance);
+    vi.stubGlobal('window',{speechSynthesis:{getVoices:()=>voices,speak,cancel}});
+    return {speak,cancel};
+  }
+  it('rejects network voices and the wrong language',()=>{
+    install([remote,english]);
+    expect(localPortugueseVoice()).toBeUndefined();
+  });
+  it('selects installed Brazilian Portuguese without backend call',async()=>{
+    const {speak}=install([remote,english,local]);
+    await useTtsStore.getState().ensureHealth();
+    expect(useTtsStore.getState().available).toBe(true);
+    expect(health).not.toHaveBeenCalled();
+    await useTtsStore.getState().speak('pt','Olá Christian');
+    expect(synth).not.toHaveBeenCalled();
+    const u=speak.mock.calls[0][0] as FakeUtterance;
+    expect(u.voice).toBe(local);
+    expect(u.lang).toBe('pt-BR');
+    u.onstart?.();
+    expect(useTtsStore.getState().state).toBe('speaking');
+    u.onend?.();
+    expect(useTtsStore.getState().state).toBe('idle');
+  });
+  it('cancels playback and fences delayed callbacks',async()=>{
+    const {speak,cancel}=install([local]);
+    await useTtsStore.getState().speak('pt','Olá');
+    const u=speak.mock.calls[0][0] as FakeUtterance;
+    const late=u.onstart;
+    useTtsStore.getState().stop();
+    late?.();
+    expect(cancel).toHaveBeenCalled();
+    expect(useTtsStore.getState().state).toBe('idle');
   });
 });
