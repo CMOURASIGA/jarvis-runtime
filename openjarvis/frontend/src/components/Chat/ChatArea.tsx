@@ -47,6 +47,9 @@ export function ChatArea() {
   const sidebarOpen=useAppStore(s=>s.sidebarOpen);
   const setSidebarOpen=useAppStore(s=>s.setSidebarOpen);
   const [manage,setManage]=useState(false);
+  const [voiceSession,setVoiceSession]=useState(false);
+  const [voiceState,setVoiceState]=useState('idle');
+  const onVoiceState=useCallback((live:boolean,state:string)=>{setVoiceSession(live);setVoiceState(state);},[]);
   useEffect(()=>setManage(false),[activeId]);
   const messages = useAppStore((s) => s.messages);
   const streamState = useAppStore((s) => s.streamState);
@@ -134,10 +137,10 @@ export function ChatArea() {
       shouldAutoScroll.current = true;
     }
     wasStreaming.current = isCurrentChatStreaming;
-    if (shouldAutoScroll.current && listRef.current) {
+    if (!voiceSession && shouldAutoScroll.current && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages, currentStreamContent, isCurrentChatStreaming]);
+  }, [messages, currentStreamContent, isCurrentChatStreaming, voiceSession]);
 
   const handleScroll = () => {
     if (!listRef.current) return;
@@ -188,7 +191,7 @@ export function ChatArea() {
   const blocked = !remote && capacity?.profile_enabled && selectedModel && (required == null || capacity.available_gib < required);
   const capacityNotice = blocked ? (required == null ? 'Modelo ainda não homologado para o perfil local.' : 'RAM disponível: ' + capacity!.available_gib.toFixed(2) + ' GiB. Mínimo provisório: ' + required + ' GiB. Libere memória ou escolha outro modelo compatível.') : null;
   const idleStatus = !selectedModel ? 'Selecione um modelo' : remote ? 'Gemma 4 · Cloudflare' : capacityState === 'checking' ? 'Verificando capacidade' : capacityState === 'unavailable' ? 'Capacidade não confirmada' : blocked ? 'Modelo indisponível' : 'Capacidade preliminar disponível';
-  const status = ttsState === 'speaking' ? 'Falando' : ttsState === 'loading' || isCurrentChatStreaming ? 'Processando' : idleStatus;
+  const status = voiceState==='recording' ? 'Ouvindo' : voiceState==='transcribing' ? 'Transcrevendo' : ttsState === 'speaking' ? 'Falando' : ttsState === 'loading' || isCurrentChatStreaming ? 'Processando' : idleStatus;
   const orbState = ttsState === 'speaking' ? 'speaking' : isCurrentChatStreaming || ttsState === 'loading' ? 'thinking' : 'idle';
 
   return (
@@ -253,6 +256,7 @@ export function ChatArea() {
         className="flex-1 overflow-y-auto"
       >
         <div className="kaizen-workspace">
+          {(!isEmpty && voiceSession) && <div className="presence-live-stage"><Presence status={status} blocked={!!blocked} onModel={()=>setCommandPaletteOpen(true)}/></div>}
           {isEmpty ? (
             <div className="kaizen-workspace-intro">
               <Presence status={status} blocked={!!blocked} onModel={()=>setCommandPaletteOpen(true)}/>
@@ -289,7 +293,7 @@ export function ChatArea() {
         )}
         </div>
       </div>
-      <InputArea voiceBlocked={!!blocked || !selectedModel || (!remote && capacityState !== "ready")} />
+      <InputArea onVoiceState={onVoiceState} voiceBlocked={!!blocked || !selectedModel || (!remote && capacityState !== "ready")} />
     </div>
   );
 }
