@@ -562,6 +562,7 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      if(spoken!==undefined && liveRef.current)useTtsStore.getState().markAutoSpoken(assistantMsg.id);
       resetStream();
       useAppStore.getState().addLogEntry({
         timestamp: Date.now(), level: 'info', category: 'chat',
@@ -602,6 +603,7 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
   sendRef.current=sendMessage;
   const stopLive=useCallback(()=>{
     liveGeneration.current++;
+    if(turnRef.current)abortRef.current?.abort();
     liveRef.current=false;
     turnRef.current=false;
     setLive(false);
@@ -619,6 +621,13 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
     document.addEventListener('visibilitychange',onHide);
     return ()=>document.removeEventListener('visibilitychange',onHide);
   },[stopLive]);
+  const voiceConversation=useRef(activeId);
+  useEffect(()=>{
+    if(liveRef.current && voiceConversation.current!==activeId){
+      if(voiceConversation.current===null && turnRef.current)voiceConversation.current=activeId;
+      else stopLive();
+    }
+  },[activeId,stopLive]);
   const listenRef=useRef<()=>Promise<void>>(async()=>{});
   listenRef.current=async()=>{
     if(!liveRef.current || turnRef.current)return;
@@ -632,11 +641,13 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
         turnRef.current=true;
         setInput(text);
         setLiveStatus('Processando');
-        const previous=useAppStore.getState().messages.at(-1)?.id;
+        const before=useAppStore.getState().messages;
+        const previous=before[before.length-1]?.id;
         try{
           await sendRef.current(text);
           if(!liveRef.current||mine!==liveGeneration.current)return;
-          const last=useAppStore.getState().messages.at(-1);
+          const after=useAppStore.getState().messages;
+          const last=after[after.length-1];
           if(!last||last.role!=='assistant'||last.id===previous||!last.content.trim()){
             stopLive();return;
           }
@@ -660,7 +671,9 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
   const toggleLive=async()=>{
     if(liveRef.current){stopLive();return;}
     if(voiceBlocked||!speechAvailable||!selectedModel||streamState.isStreaming||memoryDraft||deepResearch||input.trim()||speechState!=='idle')return;
+    if(useTtsStore.getState().state!=='idle'){toast.info('Aguarde o término da reprodução atual.');return;}
     const mine=++liveGeneration.current;
+    voiceConversation.current=useAppStore.getState().activeId;
     liveRef.current=true;
     setLive(true);
     setLiveStatus('Verificando voz');
@@ -736,7 +749,7 @@ export function InputArea({voiceBlocked=false}:{voiceBlocked?:boolean} = {}) {
         />
         {isCurrentChatStreaming ? (
           <button
-            onClick={stopStreaming}
+            onClick={live ? stopLive : stopStreaming}
             className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer"
             style={{ background: 'var(--color-error)', color: 'var(--color-on-accent)' }}
             title="Interromper resposta"
