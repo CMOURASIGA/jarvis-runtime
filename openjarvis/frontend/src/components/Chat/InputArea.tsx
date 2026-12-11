@@ -86,6 +86,12 @@ function useResearchCorpusSync(enabled: boolean): {
 
 export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boolean;onVoiceState?:(live:boolean,state:string)=>void} = {}) {
   const [live,setLive]=useState(false);
+  const [optionsOpen,setOptionsOpen]=useState(false);
+  const [publicSession,setPublicSession]=useState(false);
+  const [consent,setConsent]=useState<{message:string;resolve:(ok:boolean)=>void}|null>(null);
+  const consentRef=useRef<((ok:boolean)=>void)|null>(null);
+  const settleConsent=(ok:boolean)=>{const resolve=consentRef.current;consentRef.current=null;setConsent(null);resolve?.(ok);};
+  useEffect(()=>()=>{consentRef.current?.(false);consentRef.current=null;},[]);
   const liveRef=useRef(false);
   const turnRef=useRef(false);
   const [liveStatus,setLiveStatus]=useState('');
@@ -191,6 +197,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   }, [resetStream]);
 
   const sendMessage = useCallback(async (spoken?: string) => {
+    if(consentRef.current)return;
     const content = (spoken ?? input).trim();
     if (!content || useAppStore.getState().streamState.isStreaming || memoryDraft) return;
     const command=memoryCommand(content);
@@ -220,7 +227,12 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
           return;
         }
       }
-      if (!approvePublicRequest(content, publicHistory, researchRequested, message => window.confirm(message))) {
+      let approved=false;
+      if(publicSession && !researchRequested && !publicHistory.length){approved=true;}else{
+        let message='';approvePublicRequest(content,publicHistory,researchRequested,m=>{message=m;return false;});
+        approved=await new Promise<boolean>(resolve=>{consentRef.current=resolve;setConsent({message,resolve});});
+      }
+      if (!approved || useAppStore.getState().selectedModel!==selectedModel) {
         toast.info('Envio cancelado. Nenhuma solicitação foi enviada.');
         return;
       }
@@ -584,6 +596,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
     }
   }, [
     input,
+    publicSession,
     activeId,
     selectedModel,
     streamState.isStreaming,
@@ -604,6 +617,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   const sendRef=useRef(sendMessage);
   sendRef.current=sendMessage;
   const stopLive=useCallback(()=>{
+    consentRef.current?.(false);consentRef.current=null;setConsent(null);
     liveGeneration.current++;
     if(turnRef.current)abortRef.current?.abort();
     liveRef.current=false;
@@ -616,7 +630,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   const stopLiveRef=useRef(stopLive);
   stopLiveRef.current=stopLive;
   useEffect(()=>()=>{if(liveRef.current)stopLiveRef.current();},[]);
-  useEffect(()=>{if(liveRef.current)stopLive();},[selectedModel,stopLive]);
+  useEffect(()=>{setPublicSession(false);consentRef.current?.(false);consentRef.current=null;setConsent(null);if(liveRef.current)stopLive();},[selectedModel,stopLive]);
   useEffect(()=>{if(liveRef.current && (voiceBlocked || memoryDraft || deepResearch))stopLive();},[voiceBlocked,memoryDraft,deepResearch,stopLive]);
   useEffect(()=>{
     const onHide=()=>{if(document.hidden&&liveRef.current)stopLive();};
@@ -694,7 +708,10 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
   return (
     <div data-kaizen-live={live} data-kaizen-speech={speechState} className="kaizen-composer px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="presence-voice-bar"><button type="button" className="presence-live-button" aria-pressed={live} disabled={!live&&(voiceBlocked||!speechAvailable||streamState.isStreaming||!!memoryDraft||deepResearch||!!input.trim()||speechState!=='idle')} onClick={()=>void toggleLive()}><Mic size={18}/>{live?"Encerrar conversa ao vivo":"Conversar ao vivo"}</button>{live&&<span role="status" className="text-sm">{speechState==="transcribing"?"Transcrevendo":liveStatus}</span>}{!live&&voiceBlocked&&<span className="text-xs">Selecione um modelo disponível para conversar.</span>}</div>
-      <fieldset disabled={live} className="mb-2 flex flex-col gap-1 min-w-0">
+      {consent && <section className="presence-consent" role="dialog" aria-label="Autorizar processamento externo"><strong>Processamento externo</strong><p className="text-sm whitespace-pre-wrap">{consent.message}</p><div className="flex flex-wrap gap-2"><button className="kaizen-control" onClick={()=>settleConsent(true)}>Autorizar pergunta</button><button className="kaizen-control" onClick={()=>settleConsent(false)}>Cancelar</button></div></section>}
+      <div className="presence-utility-row"><button type="button" className="kaizen-control" aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(v=>!v)}>Memória e opções</button>{remote&&<span className="text-xs">Cloudflare · {publicSession?'sessão pública autorizada':'autorização por pergunta'}</span>}{remote&&publicSession&&<button className="kaizen-control" onClick={()=>setPublicSession(false)}>Revogar</button>}</div>
+      <fieldset disabled={live} hidden={!optionsOpen && !memoryDraft && !learningHint(input)} className="presence-options mb-2 flex flex-col gap-1 min-w-0">
+        {remote && <label className="text-xs"><input type="checkbox" checked={publicSession} onChange={e=>setPublicSession(e.target.checked)}/> Autorizo nesta sessão somente perguntas públicas, sem dados pessoais ou sigilosos. Histórico e pesquisa externa exigem aprovação específica.</label>}
         {!memoryDraft&&<div className="flex flex-wrap gap-2"><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{setMemoryDraft({scope:'personal',mode:'lookup',text:input.trim()});setInput('');}}>Consultar ou salvar na memória</button>{messages.length>0&&messages[messages.length-1].role==='assistant'&&<button type="button" className="kaizen-control" disabled={streamState.isStreaming||!!input.trim()} onClick={()=>setMemoryDraft({scope:'personal',mode:'save',text:messages[messages.length-1].content.slice(0,16000)})}>Salvar última resposta na memória</button>}</div>}
         {!memoryDraft&&learningHint(input)&&<div className="hud-panel p-2 flex flex-wrap items-center gap-2 text-xs"><span>Possível aprendizagem identificada localmente. Você pode revisar ou enviar a mensagem normalmente.</span><button type="button" className="kaizen-control" disabled={streamState.isStreaming} onClick={()=>{const hint=learningHint(input);if(hint)setMemoryDraft(hint);}}>Revisar sugestão de aprendizagem</button></div>}
         {memoryDraft&&<MemoryChatPanel draft={memoryDraft} onClose={()=>setMemoryDraft(null)}/>}
@@ -743,11 +760,11 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={selectedModel ? 'Fale com o Orquestrador...' : 'Selecione um modelo (Ctrl+K)...'}
+          placeholder={selectedModel ? 'Escreva ou fale com o Kaizen...' : 'Selecione um modelo (Ctrl+K)...'}
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}
-          disabled={live || streamState.isStreaming || modelLoading || !!memoryDraft}
+          disabled={live || !!consent || streamState.isStreaming || modelLoading || !!memoryDraft}
         />
         {isCurrentChatStreaming ? (
           <button
@@ -768,7 +785,7 @@ export function InputArea({voiceBlocked=false,onVoiceState}:{voiceBlocked?:boole
             />
             <button
               onClick={()=>void sendMessage()}
-              disabled={live || !!memoryDraft || streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input) && !memoryCommand(input))}
+              disabled={live || !!consent || !!memoryDraft || streamState.isStreaming || !input.trim() || modelLoading || (!selectedModel && !isSystemPanelCommand(input) && !memoryCommand(input))}
               title={selectedModel ? 'Enviar mensagem' : 'Selecione um modelo'}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{
