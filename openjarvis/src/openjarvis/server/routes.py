@@ -270,6 +270,39 @@ async def kaizen_drive(action: str, request: Request):
         return JSONResponse({"detail":"Integração Google indisponível. Nenhum detalhe de credencial foi registrado."},status_code=503,headers=headers)
 
 
+@router.post("/v1/kaizen/specialists/{action}")
+async def kaizen_specialists(action: str, request: Request):
+    from openjarvis.core import kaizen_agents
+    from openjarvis.core.kaizen_cloudflare import CloudflareError
+    _kaizen_vault_guard(request)
+    headers={"Cache-Control":"no-store"}
+    try:
+        if request.headers.get("content-type","").split(";")[0]!="application/json":
+            return JSONResponse({"detail":"Formato inválido."},status_code=415,headers=headers)
+        raw=bytearray()
+        async for chunk in request.stream():
+            if len(raw)+len(chunk)>16384:
+                return JSONResponse({"detail":"Solicitação acima do limite."},status_code=413,headers=headers)
+            raw.extend(chunk)
+        import json
+        body=json.loads(raw)
+        if not isinstance(body,dict):
+            raise ValueError("Solicitação inválida.")
+        return JSONResponse(await asyncio.to_thread(kaizen_agents.execute,action,body),headers=headers)
+    except CloudflareError as exc:
+        return JSONResponse({"detail":str(exc)},status_code=exc.status,headers=headers)
+    except PermissionError as exc:
+        return JSONResponse({"detail":str(exc)},status_code=403,headers=headers)
+    except LookupError:
+        return JSONResponse({"detail":"Perfil não encontrado."},status_code=404,headers=headers)
+    except RuntimeError as exc:
+        return JSONResponse({"detail":str(exc)},status_code=409,headers=headers)
+    except (ValueError,TypeError):
+        return JSONResponse({"detail":"Dados inválidos ou revisão sem evidência pública."},status_code=400,headers=headers)
+    except (OSError,KeyError,AttributeError):
+        return JSONResponse({"detail":"Central local indisponível."},status_code=503,headers=headers)
+
+
 @router.get("/v1/kaizen/hardware")
 async def kaizen_hardware(request: Request):
     from openjarvis.core.kaizen_capacity import hardware_snapshot, enabled
