@@ -2,7 +2,7 @@ name: Kaizen resource policy validation
 on:
   push:
     branches: [develop]
-    paths: ['openjarvis/src/openjarvis/**', 'openjarvis/tests/test_kaizen_capacity.py', 'openjarvis/tests/test_kaizen_cloudflare.py', 'openjarvis/tests/test_kaizen_memory.py', 'openjarvis/tests/test_kaizen_retrieval.py', 'openjarvis/tests/test_kaizen_documents.py', 'openjarvis/tests/test_kaizen_drive.py', 'openjarvis/scripts/kaizen_drive_homologacao.py', 'openjarvis/scripts/kaizen_document*.py', 'openjarvis/scripts/kaizen_memory_homologacao.py', 'openjarvis/scripts/kaizen_memory_chat_homologacao.py', 'openjarvis/scripts/kaizen_homologacao.py', '.github/workflows/kaizen-capacity.yml']
+    paths: ['openjarvis/src/openjarvis/**', 'openjarvis/tests/test_kaizen_capacity.py', 'openjarvis/tests/test_kaizen_cloudflare.py', 'openjarvis/tests/test_kaizen_memory.py', 'openjarvis/tests/test_kaizen_retrieval.py', 'openjarvis/tests/test_kaizen_agents.py', 'openjarvis/tests/test_kaizen_documents.py', 'openjarvis/tests/test_kaizen_drive.py', 'openjarvis/scripts/kaizen_drive_homologacao.py', 'openjarvis/scripts/kaizen_document*.py', 'openjarvis/scripts/kaizen_memory_homologacao.py', 'openjarvis/scripts/kaizen_memory_chat_homologacao.py', 'openjarvis/scripts/kaizen_homologacao.py', '.github/workflows/kaizen-capacity.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,5 +22,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install uv
       - run: uv sync --extra dev --extra server --extra memory-pdf
-      - run: uv run --no-sync python -m pytest tests/test_kaizen_capacity.py tests/test_kaizen_cloudflare.py tests/test_kaizen_memory.py tests/test_kaizen_retrieval.py tests/test_kaizen_documents.py tests/test_kaizen_drive.py -q
+      - run: uv run --no-sync python -m pytest tests/test_kaizen_capacity.py tests/test_kaizen_cloudflare.py tests/test_kaizen_memory.py tests/test_kaizen_retrieval.py tests/test_kaizen_agents.py tests/test_kaizen_documents.py tests/test_kaizen_drive.py -q
       - run: uv run --no-sync python -m compileall -q src/openjarvis/core/kaizen_capacity.py src/openjarvis/core/kaizen_vault.py src/openjarvis/core/kaizen_cloudflare.py src/openjarvis/core/kaizen_budget.py src/openjarvis/engine/ollama.py src/openjarvis/server/routes.py src/openjarvis/cli/serve.py scripts/kaizen_homologacao.py src/openjarvis/core/kaizen_memory.py scripts/kaizen_memory_homologacao.py scripts/kaizen_memory_chat_homologacao.py src/openjarvis/core/kaizen_documents.py scripts/kaizen_documents_homologacao.py scripts/kaizen_document_fixtures.py
