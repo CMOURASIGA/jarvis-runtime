@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { transcribeAudio, fetchSpeechHealth } from '../lib/api';
 
 export type SpeechState = 'idle' | 'recording' | 'transcribing';
-export type AutoSpeechOptions = {onText:(text:string)=>void;onEnd:()=>void};
+export type AutoSpeechOptions = {onText:(text:string)=>void;onEnd:()=>void;onLevel?:(level:number)=>void};
 export function useSpeech() {
   const [state,setState]=useState<SpeechState>('idle');
   const [error,setError]=useState<string|null>(null);
@@ -12,11 +12,14 @@ export function useSpeech() {
   const contextRef=useRef<AudioContext|null>(null);
   const timerRef=useRef<ReturnType<typeof setInterval>|null>(null);
   const generation=useRef(0);
+  const levelCallback=useRef<((level:number)=>void)|undefined>(undefined);
+  const pendingStop=useRef<((text:string)=>void)|null>(null);
   const busy=useRef(false);
   const chunks=useRef<Blob[]>([]);
   const stopMonitor=useCallback(()=>{
     if(timerRef.current!==null) clearInterval(timerRef.current);
     timerRef.current=null;
+    levelCallback.current?.(0);levelCallback.current=undefined;
     if(contextRef.current) void contextRef.current.close().catch(()=>{});
     contextRef.current=null;
   },[]);
@@ -27,6 +30,7 @@ export function useSpeech() {
   },[stopMonitor]);
   const discard=useCallback(()=>{
     generation.current++;
+    pendingStop.current?.('');pendingStop.current=null;
     const recorder=mediaRecorderRef.current;
     if(recorder){recorder.onstop=null;recorder.ondataavailable=null;if(recorder.state!=='inactive')recorder.stop();}
     mediaRecorderRef.current=null;
@@ -46,7 +50,9 @@ export function useSpeech() {
     const mine=generation.current;
     stopMonitor();
     return new Promise((resolve,reject)=>{
+      pendingStop.current=resolve;
       recorder.onstop=async()=>{
+        pendingStop.current=null;
         release();
         mediaRecorderRef.current=null;
         const blob=new Blob(chunks.current,{type:recorder.mimeType||'audio/webm'});
@@ -78,6 +84,7 @@ export function useSpeech() {
       recorder.ondataavailable=e=>{if(mine===generation.current&&e.data.size>0)chunks.current.push(e.data);};
       recorder.start();mediaRecorderRef.current=recorder;setState('recording');
       if(auto){
+        levelCallback.current=auto.onLevel;
         const context=new AudioContext();contextRef.current=context;
         await context.resume();
         if(mine!==generation.current)return;
@@ -88,6 +95,7 @@ export function useSpeech() {
         timerRef.current=setInterval(()=>{
           const now=performance.now();analyser.getFloatTimeDomainData(samples);
           const rms=Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length);
+          auto.onLevel?.(Math.min(1,rms*5));
           if(rms>.018){voiced+=Math.min(now-lastSample,120);lastVoice=now;}
           lastSample=now;
           const detected=voiced>=250;
