@@ -170,7 +170,7 @@ def execute(scope, action, body, *, provenance=None):
             if set(body)!={"query"} or not isinstance(body["query"],str) or not 1 <= len(body["query"].strip()) <= 500:
                 raise ValueError("Consulta inválida.")
             return {"scope":scope,"hits":_retrieve(rows,body["query"])}
-        if action in ("learning-suggest", "learning-list", "learning-review"):
+        if action in ("learning-suggest", "learning-list", "learning-review", "learning-edit"):
             return _learning(path, scope, rows, action, body)
         if action == "create":
             fields = _fields(body)
@@ -240,6 +240,22 @@ def _learning(path, scope, rows, action, body):
         pending.append(row)
         _save(pending_path, pending)
         return {"suggestion": row}
+    if action == "learning-edit":
+        if set(body) != {"id", "revision", "kind", "title", "content", "source"} or type(body["revision"]) is not int or not isinstance(body["id"], str) or body["kind"] not in LEARNING_KINDS:
+            raise ValueError("Revisão inválida.")
+        suggestion = next((r for r in pending if r["id"] == body["id"]), None)
+        if suggestion is None:
+            raise LookupError("Sugestão não encontrada neste contexto.")
+        if suggestion["revision"] != body["revision"]:
+            raise RuntimeError("Sugestão alterada. Revise novamente.")
+        if any(r["id"] == suggestion["id"] for r in rows):
+            raise RuntimeError("Sugestão já aprovada. Atualize a memória existente.")
+        fields = _fields({**{k: body[k] for k in ("title", "content", "source")}, "classification": "private"})
+        if any(_norm(r["content"]) == _norm(fields["content"]) for r in rows + pending if r["id"] != suggestion["id"]):
+            raise RuntimeError("Conhecimento ou sugestão já registrado.")
+        revised = dict(suggestion, **fields, kind=body["kind"], revision=suggestion["revision"] + 1, updated_at=datetime.now(timezone.utc).isoformat())
+        _save(pending_path, [revised if r["id"] == suggestion["id"] else r for r in pending])
+        return {"suggestion": revised}
     if set(body) != {"id", "revision", "decision", "confirmed"} or body["confirmed"] is not True or type(body["revision"]) is not int or not isinstance(body["id"], str) or body["decision"] not in ("approve", "reject"):
         raise ValueError("Confirme a decisão explicitamente.")
     suggestion = next((r for r in pending if r["id"] == body["id"]), None)
