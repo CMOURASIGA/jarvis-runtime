@@ -47,7 +47,7 @@ def next_slot(row,now):
     previous=datetime.fromisoformat(row["last_slot"]) if row["last_slot"] else None
     return (previous+timedelta(days=7 if row["frequency"]=="weekly" else 1) if previous else first).isoformat(timespec="minutes")
 
-def _fields(body,now):
+def _fields(body,now,allow_past=False):
     if set(body)!=FIELDS:
         raise ValueError("Campos inválidos.")
     if not isinstance(body["name"],str) or not 1<=len(body["name"].strip())<=120:
@@ -57,9 +57,9 @@ def _fields(body,now):
     d,t=body["start_date"],body["time"]
     if not isinstance(d,str) or len(d)!=10 or date.fromisoformat(d).isoformat()!=d or not isinstance(t,str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",t):
         raise ValueError("Data ou hora inválida.")
-    if date.fromisoformat(d)<now.date() or date.fromisoformat(d)>now.date()+timedelta(days=3660):
+    if (not allow_past and date.fromisoformat(d)<now.date()) or date.fromisoformat(d)>now.date()+timedelta(days=3660):
         raise ValueError("Data inicial fora do intervalo permitido.")
-    if body["frequency"]=="once" and _first(body)<=now:
+    if not allow_past and body["frequency"]=="once" and _first(body)<=now:
         raise ValueError("Agende uma ocorrência futura.")
     return {**body,"name":body["name"].strip()}
 
@@ -146,8 +146,9 @@ def execute(action,body,now=None):
             _record(row,now.isoformat(timespec="minutes"),now,manual=True)
         else:
             if action=="update":
-                fields=_fields({k:body[k] for k in FIELDS},now)
-                row={**row,**fields,"last_slot":latest_slot(fields,now)}
+                unchanged=all(body[k]==row[k] for k in ("frequency","start_date","time"))
+                fields=_fields({k:body[k] for k in FIELDS},now,allow_past=unchanged)
+                row={**row,**fields,"last_slot":row["last_slot"] if unchanged else latest_slot(fields,now)}
             elif action=="toggle":
                 enabled=body["enabled"]
                 if type(enabled) is not bool or enabled==row["enabled"]:
