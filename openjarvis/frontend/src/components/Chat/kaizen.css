@@ -1,19 +1,23 @@
-.kaizen-chat{--color-bg:#07111e;--color-bg-secondary:#102537;--color-bg-tertiary:#173147;--color-text:#e4f6ff;--color-text-secondary:#b6ccd9;--color-text-tertiary:#9db4c4;--color-accent:#52d8f5;--color-accent-subtle:#13364a;--color-border:#24445a;--color-input-bg:#102537;--color-input-border:#315b70;--color-on-accent:#06131d;background:radial-gradient(ellipse at 50% 36%,#12344b 0%,#091725 43%,#050b14 100%);color:var(--color-text);min-height:0}
-.kaizen-top{min-height:54px;gap:8px;padding-left:56px;position:relative}
+.kaizen-chat {
+  background: radial-gradient(ellipse at 50% 36%, var(--color-accent-subtle), var(--color-bg) 70%);
+  color: var(--color-text);
+  min-height: 0;
+}
+
 .kaizen-brand{position:absolute;left:50%;transform:translateX(-50%);display:grid;text-align:center;pointer-events:none;gap:2px}
-.kaizen-brand span{font-size:17px;letter-spacing:.32em;font-weight:500;color:#e3fbff}.kaizen-brand small{font-size:8px;letter-spacing:.18em;color:#a6cadb;white-space:nowrap}
+.kaizen-brand span{font-size:17px;letter-spacing:.32em;font-weight:500;color:var(--color-text)}.kaizen-brand small{font-size:12px;letter-spacing:.18em;color:var(--color-text-secondary);white-space:nowrap}
 .kaizen-welcome{min-height:100%;padding:24px 16px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
-.kaizen-welcome h2{font-size:clamp(20px,4vw,30px);font-weight:500;margin:0}.kaizen-welcome p{font-size:15px;color:#a6c4d4;margin:0}
+.kaizen-welcome h2{font-size:clamp(20px,4vw,30px);font-weight:500;margin:0}.kaizen-welcome p{font-size:15px;color:var(--color-text-secondary);margin:0}
 .kaizen-orb{position:relative;width:clamp(140px,42vw,260px);aspect-ratio:1;border:1px solid #2a8eae60;border-radius:50%;display:grid;place-items:center;flex-shrink:0;filter:drop-shadow(0 0 18px #22b5da33)}
 .kaizen-orb i{position:absolute;inset:7%;border:2px dashed #42d6f6aa;border-radius:50%;animation:kaizen-spin 24s linear infinite}
 .kaizen-orb i:nth-child(2){inset:15%;border:3px solid transparent;border-top-color:#77e4f9;border-bottom-color:#2c8ec4;animation-direction:reverse;animation-duration:15s}
 .kaizen-orb i:nth-child(3){inset:24%;border:1px solid #65cfe7aa;animation:none}
 .kaizen-core{position:absolute;inset:31%;border-radius:50%;background:radial-gradient(circle,#e3fcff 0%,#42d9ff 23%,#1388ad 46%,#0d354e 75%);box-shadow:0 0 30px #37ceff66;display:grid;place-items:center;color:#f4fdff;animation:kaizen-pulse 3s ease-in-out infinite}
 .kaizen-core svg{width:75%;height:auto;filter:drop-shadow(0 1px 3px #0b5169)}
-.kaizen-status,.kaizen-live{color:#b6eafa;font-size:11px;letter-spacing:.12em;text-transform:uppercase}.kaizen-options{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.kaizen-control{font-size:12px;color:#c2e6f1;border:1px solid #39657d;border-radius:99px;padding:7px 12px;background:#102537;cursor:pointer}.kaizen-control[aria-pressed=true]{border-color:#52d8f5;color:#83eaff}
+.kaizen-status,.kaizen-live{color:var(--color-text-secondary);font-size:12px;letter-spacing:.12em;text-transform:uppercase}.kaizen-options{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.kaizen-control{font-size:12px;color:var(--color-text);border:1px solid var(--color-input-border);border-radius:99px;padding:7px 12px;background:var(--color-bg-secondary);cursor:pointer}.kaizen-control[aria-pressed=true]{border-color:var(--color-accent);color:var(--color-accent)}
 .kaizen-live{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:18px}.kaizen-orb-mini{width:48px}.kaizen-chat[data-orb-state=thinking] .kaizen-orb i,.kaizen-chat[data-orb-state=speaking] .kaizen-orb i,.kaizen-chat:has([data-kaizen-speech=recording]) .kaizen-orb i{animation-duration:3s}.kaizen-chat:has([data-kaizen-speech=recording]) .kaizen-core{box-shadow:0 0 34px #5cf5ab;animation-duration:.7s}
-@keyframes kaizen-spin{to{transform:rotate(360deg)}}@keyframes kaizen-pulse{50%{transform:scale(1.07);opacity:.85}}@media(prefers-reduced-motion:reduce){.kaizen-orb i,.kaizen-core{animation:none!important}}@media(max-width:480px){.kaizen-top{padding-right:4px;gap:4px}.kaizen-brand span{font-size:13px}.kaizen-brand small{font-size:7px}.kaizen-top .kaizen-control{padding:6px}.kaizen-chat textarea{min-width:0}.kaizen-welcome{padding-top:12px;gap:9px}}
-.kaizen-top{isolation:isolate;padding-right:16px}.kaizen-top .kaizen-control{flex-shrink:0;position:relative;z-index:1}.kaizen-chat .prose{overflow-wrap:anywhere}.kaizen-chat .kaizen-live{flex-wrap:wrap}@media(max-width:600px){.kaizen-top{padding-left:8px;padding-right:8px;min-height:64px}.kaizen-brand{position:static;transform:none;margin-right:auto;margin-left:40px}.kaizen-top .kaizen-control{padding:5px 8px}}
+@keyframes kaizen-spin{to{transform:rotate(360deg)}}@keyframes kaizen-pulse{50%{transform:scale(1.07);opacity:.85}}@media(prefers-reduced-motion:reduce){.kaizen-orb i,.kaizen-core{animation:none!important}}@media(max-width:480px){.kaizen-top{padding-right:4px;gap:4px}.kaizen-brand span{font-size:13px}.kaizen-brand small{font-size:12px}.kaizen-top .kaizen-control{padding:6px}.kaizen-chat textarea{min-width:0}.kaizen-welcome{padding-top:12px;gap:9px}}
+.kaizen-top .kaizen-control{flex-shrink:0;position:relative;z-index:1}.kaizen-chat .prose{overflow-wrap:anywhere}.kaizen-chat .kaizen-live{flex-wrap:wrap}@media(max-width:600px){.kaizen-top{padding-left:8px;padding-right:8px;min-height:64px}.kaizen-brand{position:static;transform:none;margin-right:auto;margin-left:40px}.kaizen-top .kaizen-control{padding:5px 8px}}
 
 /* In-flow controls: avoid fixed-position overlap with the model selector. */
 .kaizen-chat{container-type:inline-size;min-width:0}
@@ -30,3 +34,10 @@
 .kaizen-conversation-actions{margin:8px 16px;max-height:42vh;overflow:auto;align-self:stretch}
 .kaizen-top-actions{min-width:0;flex-wrap:wrap}
 @container (max-width:600px){.kaizen-top{grid-template-columns:1fr;min-height:82px}.kaizen-top .kaizen-brand{grid-column:1;grid-row:1}.kaizen-top-actions{grid-column:1;grid-row:2;justify-content:flex-end}.kaizen-conversation-title{order:3;flex-basis:100%}}
+
+/* Shared interactive controls, including non-chat pages. */
+.kaizen-control { min-height: 36px; font-weight: 500; border-radius: 8px; transition: background-color .15s, border-color .15s; }
+.kaizen-control:hover:not(:disabled) { background: var(--color-accent-subtle); border-color: var(--color-accent); }
+.kaizen-control:disabled { opacity: .55; cursor: not-allowed; }
+.kaizen-brand small { letter-spacing: .08em; }
+@media (prefers-reduced-motion: reduce) { .kaizen-control { transition: none; } }
