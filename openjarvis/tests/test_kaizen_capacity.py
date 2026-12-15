@@ -24,3 +24,19 @@ def test_local_only_and_serial(monkeypatch):
         pass
     opts = _ollama_request_options(temperature=.7, max_tokens=2048, kwargs={"num_ctx":16384})
     assert opts["num_ctx"] == 2048 and opts["num_predict"] == 512
+
+
+def test_nemotron_nano_pilot_capacity(monkeypatch):
+    from openjarvis.core.kaizen_capacity import snapshot
+    monkeypatch.setenv("KAIZEN_LOCAL_PROFILE", "1")
+    gib = 2**30
+    model = "nemotron-3-nano:4b"
+    assert snapshot()["requirements"][model] == 6.0
+    with pytest.raises(RuntimeError, match="RAM insuficiente"):
+        check(model, 6 * gib - 1)
+    check(model, 6 * gib)
+    with pytest.raises(RuntimeError, match="não homologado"):
+        check("nemotron-3-nano:30b", 100 * gib)
+    monkeypatch.setattr("openjarvis.core.kaizen_capacity.psutil.virtual_memory", lambda: type("M", (), {"available": 6 * gib})())
+    with lease("http://127.0.0.1:11434", model):
+        pass
