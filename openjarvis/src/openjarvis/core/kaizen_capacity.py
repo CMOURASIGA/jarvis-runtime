@@ -15,6 +15,8 @@ REQUIREMENTS = {
     "gemma3:1b": 3.0, "qwen3.5:0.8b": 3.5, "llama3.2:1b": 3.5,
     "llama3.2:3b": 5.0, "qwen3.5:2b": 5.0,
     "gemma3:4b": 6.0, "qwen2.5:7b": 8.0,
+    # Provisional pilot only: actual throughput and memory peak require local validation.
+    "nemotron-3-nano:4b": 6.0,
 }
 _LOCK = threading.Lock()
 
