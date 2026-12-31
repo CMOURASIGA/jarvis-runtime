@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { toSpeakableText } from './message-text';
+import { stripThinkTags, toSpeakableText } from './message-text';
+
+describe('stripThinkTags', () => {
+  it('preserva a resposta final e oculta blocos internos completos ou incompletos', () => {
+    expect(stripThinkTags('<think>privado</think>Resposta')).toBe('Resposta');
+    expect(stripThinkTags('<think>privado</think>')).toBe('');
+    expect(stripThinkTags('<think>privado')).toBe('');
+    expect(stripThinkTags('Resposta<think>privado')).toBe('Resposta');
+  });
+});
 
 describe('toSpeakableText', () => {
   it('removes emphasis markers so they are not read aloud', () => {

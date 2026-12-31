@@ -9,7 +9,7 @@ metadata:
 
 # Revisão e planejamento semanal
 
-Ajude Christian em português do Brasil com base nas informações disponíveis na conversa.
+Ajude a pessoa em português do Brasil com base nas informações disponíveis na conversa.
 Pergunte o período, os compromissos, as prioridades e a disponibilidade quando necessário.
 Organize entregas concluídas, pendências, riscos, próximos passos e pontos aguardando resposta.
 Proponha uma semana viável, separando fatos confirmados de sugestões e lacunas.
