@@ -176,3 +176,26 @@
 /* Measured microphone amplitude, not a simulated audio waveform. */
 .kaizen-chat:has([data-kaizen-speech="recording"]) .presence-sphere { animation:none; transform:scale(calc(.96 + var(--kaizen-mic-level,0)*.17)); filter:brightness(calc(1.05 + var(--kaizen-mic-level,0)*.6)); transition:transform 90ms linear,filter 90ms linear; }
 @media(prefers-reduced-motion:reduce){.kaizen-chat:has([data-kaizen-speech="recording"]) .presence-sphere{transform:none;transition:none;filter:none}}
+
+/* Keep the conversation, rather than persistent controls, as the main surface. */
+.kaizen-chat { overflow:hidden; }
+.kaizen-chat .kaizen-message-scroll { flex:1 1 0; min-height:0; overflow-y:auto; }
+.kaizen-chat[data-workspace-mode="command"] .kaizen-message-scroll { flex:0 1 auto; }
+.kaizen-presence[data-compact="true"] { display:flex; justify-content:center; align-items:center; gap:10px; padding:4px 12px; }
+.kaizen-presence[data-compact="true"] .presence-stage { width:48px; flex:0 0 48px; }
+.kaizen-presence[data-compact="true"] .presence-state { font-size:11px; letter-spacing:.05em; }
+.kaizen-chat .kaizen-composer { flex:0 0 auto; max-height:min(48%, 400px); padding:7px 18px 10px; }
+.kaizen-composer-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin-bottom:6px; }
+.kaizen-composer-toolbar .presence-voice-bar, .kaizen-composer-toolbar .presence-utility-row { margin:0; padding:0; gap:8px; }
+.kaizen-composer-toolbar .presence-live-button { padding:7px 12px; font-size:12px; }
+.kaizen-scroll-latest { flex:0 0 auto; }
+@container (max-width:600px) {
+  .kaizen-top { min-height:60px; padding-block:4px; gap:0; }
+  .kaizen-conversation-bar { padding:4px 10px; gap:5px; }
+  .kaizen-conversation-title { flex:1 1 90px; order:0; }
+  .kaizen-chat .kaizen-workspace { padding:8px 14px 16px; }
+  .kaizen-chat .kaizen-composer { padding:5px 12px 8px; }
+  .kaizen-composer-toolbar { gap:4px 8px; }
+  .kaizen-composer-toolbar .presence-utility-row { justify-content:flex-end; }
+  .kaizen-composer-toolbar .presence-utility-row > span { display:none; }
+}
