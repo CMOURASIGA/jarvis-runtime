@@ -122,10 +122,15 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
                 exc_info=True,
             )
 
+    from openjarvis.server.kaizen_skill_pilot import MARKER, select_skill
+    skill_text = "" if any(m.metadata.get(MARKER) for m in system_messages) else select_skill(messages)
+
     system_parts = []
     if prompt:
         system_parts.append(prompt)
     system_parts.extend(message.text for message in system_messages if message.text)
+    if skill_text:
+        system_parts.append("Habilidade local: revisão semanal\n" + skill_text)
     non_system_messages = [
         message for message in messages if message.role != Role.SYSTEM
     ]
@@ -136,6 +141,8 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
     if system_messages:
         first_system = system_messages[0]
         metadata = dict(first_system.metadata)
+        if skill_text:
+            metadata[MARKER] = True
         if prompt:
             # Preserve the first system message's metadata while tagging the
             # server-built identity so BaseAgent does not build it a second
@@ -149,8 +156,8 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
     else:
         combined_system = Message(
             role=Role.SYSTEM,
-            content=prompt,
-            metadata={"openjarvis_identity_prompt": True},
+            content="\n\n".join(system_parts),
+            metadata={"openjarvis_identity_prompt": bool(prompt), MARKER: bool(skill_text)},
         )
 
     return [combined_system, *non_system_messages]
@@ -964,6 +971,14 @@ def _handle_agent(
 
     # Build context from prior messages
     ctx = AgentContext()
+    from openjarvis.server.kaizen_skill_pilot import MARKER, select_skill
+    skill_text = select_skill(_to_messages(req.messages))
+    if skill_text:
+        ctx.conversation.add(Message(
+            role=Role.SYSTEM,
+            content="Habilidade local: revisão semanal\n" + skill_text,
+            metadata={MARKER: True},
+        ))
     if len(req.messages) > 1:
         prior = _to_messages(req.messages[:-1])
         for m in prior:

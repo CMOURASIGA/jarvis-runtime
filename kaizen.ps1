@@ -1,4 +1,4 @@
-param([switch]$LocalOnly)
+param([switch]$LocalOnly, [switch]$HabilidadesPiloto)
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $PSScriptRoot 'openjarvis'
 $front = Join-Path $root 'frontend'
@@ -13,6 +13,8 @@ foreach ($port in @(8000,5173)) {
     }
 }
 $env:KAIZEN_LOCAL_PROFILE = '1'
+Remove-Item Env:KAIZEN_HABILIDADES_PILOTO -ErrorAction SilentlyContinue
+if ($HabilidadesPiloto) { $env:KAIZEN_HABILIDADES_PILOTO = '1' }
 $env:OPENJARVIS_NO_UPDATE_CHECK = '1'
 $env:HF_HUB_OFFLINE = '1'
 Remove-Item Env:KAIZEN_CF_TOKEN,Env:KAIZEN_CF_ACCOUNT_ID,Env:KAIZEN_CF_FREE_CONFIRMED,Env:KAIZEN_CF_VAULT_ENABLED -ErrorAction SilentlyContinue
