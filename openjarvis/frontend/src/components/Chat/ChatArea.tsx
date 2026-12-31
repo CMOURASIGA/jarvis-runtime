@@ -49,9 +49,11 @@ export function ChatArea() {
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
   const navigate = useNavigate();
   const listRef = useRef<HTMLDivElement>(null);
+  const latestAssistantRef = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
   const wasStreaming = useRef(false);
   const lastScrollTop = useRef(0);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const isCurrentChatStreaming = streamState.isStreaming && streamState.conversationId === activeId;
 
   // Autoplay: speak a reply once it is finished, never while it streams -- a
@@ -125,10 +127,22 @@ export function ChatArea() {
   useEffect(() => {
     // Sending a message always pins the view to the bottom, even if the
     // user had scrolled up to read earlier messages.
+    const justFinished = wasStreaming.current && !isCurrentChatStreaming;
     if (isCurrentChatStreaming && !wasStreaming.current) {
       shouldAutoScroll.current = true;
     }
     wasStreaming.current = isCurrentChatStreaming;
+    // Ao terminar, mostre o começo da resposta longa, sem deslocar quem
+    // escolheu ler outra parte da conversa durante a geração.
+    if (justFinished && shouldAutoScroll.current && listRef.current && latestAssistantRef.current) {
+      const list = listRef.current;
+      const target = latestAssistantRef.current;
+      list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      shouldAutoScroll.current = false;
+      lastScrollTop.current = list.scrollTop;
+      setShowJumpToLatest(list.scrollHeight - list.scrollTop - list.clientHeight > 16);
+      return;
+    }
     if (shouldAutoScroll.current && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
@@ -138,6 +152,7 @@ export function ChatArea() {
     if (!listRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = listRef.current;
     const distance = scrollHeight - scrollTop - clientHeight;
+    setShowJumpToLatest(distance > 16);
     const scrolledUp = scrollTop < lastScrollTop.current;
     lastScrollTop.current = scrollTop;
     if (scrolledUp && distance >= 1) {
@@ -246,7 +261,9 @@ export function ChatArea() {
       <div
         ref={listRef}
         onScroll={handleScroll}
-        className={`overflow-y-auto min-h-0 ${isEmpty ? "shrink-0" : "flex-1"}`}
+        className={`kaizen-message-scroll overflow-y-auto min-h-0 ${isEmpty ? "shrink-0" : "flex-1"}`}
+        aria-label="Mensagens da conversa"
+        tabIndex={0}
       >
         <div className="kaizen-workspace">
           {isEmpty ? (
@@ -260,11 +277,13 @@ export function ChatArea() {
               const isLastAssistant =
                 i === messages.length - 1 && msg.role === 'assistant';
               return (
+                <div key={msg.id} ref={isLastAssistant ? latestAssistantRef : undefined}>
                 <MessageBubble
                   key={msg.id}
                   message={msg}
                   isLive={isLastAssistant && isCurrentChatStreaming}
                 />
+                </div>
               );
             })}
             {(() => {
@@ -283,6 +302,14 @@ export function ChatArea() {
         )}
         </div>
       </div>
+      {!isEmpty && showJumpToLatest && <button type="button" className="kaizen-scroll-latest" onClick={() => {
+        const list = listRef.current;
+        if (!list) return;
+        shouldAutoScroll.current = true;
+        list.scrollTop = list.scrollHeight;
+        lastScrollTop.current = list.scrollTop;
+        setShowJumpToLatest(false);
+      }}>Ir para o final da conversa</button>}
       <InputArea onVoiceState={onVoiceState} voiceBlocked={!!blocked || !selectedModel || (!remote && capacityState !== "ready")} />
     </div>
   );
